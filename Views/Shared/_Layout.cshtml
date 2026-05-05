@@ -1,0 +1,204 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - InternHub</title>
+    <script src="~/js/tailwind.js"></script>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="bg-slate-50 min-h-screen flex">
+
+@{
+    var unreadCount = 0;
+    try {
+        var db = Context.RequestServices.GetService<TestCaseMS.Data.ApplicationDbContext>();
+        var userMgr = Context.RequestServices.GetService<Microsoft.AspNetCore.Identity.UserManager<TestCaseMS.Models.ApplicationUser>>();
+        if (db != null && userMgr != null && User.Identity?.IsAuthenticated == true) {
+            var uid = userMgr.GetUserId(User);
+            unreadCount = db.Notifications.Count(n => n.UserId == uid && !n.IsRead);
+        }
+    } catch { }
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+
+<!-- Sidebar Overlay (mobile) -->
+<div id="sidebarOverlay" class="fixed inset-0 bg-black/40 z-40 hidden lg:hidden" onclick="toggleSidebar()"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-50 w-64 min-h-screen bg-white border-r border-slate-200 flex flex-col shrink-0 shadow-sm transform -translate-x-full lg:translate-x-0 transition-all duration-200 ease-in-out">
+    <!-- Logo + Close button -->
+    <div class="px-6 py-5 border-b border-slate-100">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-slate-800 leading-none">InternHub</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">Prima Logic</p>
+                </div>
+            </div>
+            <!-- Close button (mobile) -->
+            <button onclick="toggleSidebar()" class="lg:hidden p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <!-- Burger button (desktop) -->
+            <button onclick="toggleSidebar()" class="hidden lg:block p-1 -mr-2 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 px-3 py-4 overflow-y-auto">
+        <!-- Section: Utama -->
+        <p class="px-3 mb-2 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Utama</p>
+        <div class="space-y-0.5">
+            <a asp-controller="Home" asp-action="Dashboard"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors @(ctrl == "Home" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                Dashboard
+            </a>
+            <a asp-controller="Notifications" asp-action="Index"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors @(ctrl == "Notifications" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                <span class="flex-1">Notifikasi</span>
+                @if (unreadCount > 0) {
+                <span class="bg-red-500 text-white text-[10px] rounded-full min-w-[18px] h-[18px] flex items-center justify-center font-bold px-1">@unreadCount</span>
+                }
+            </a>
+        </div>
+
+        <!-- Section: Kelola -->
+        <p class="px-3 mt-5 mb-2 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Kelola</p>
+        <div class="space-y-0.5">
+            <a asp-controller="Tasks" asp-action="Index"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors @(ctrl == "Tasks" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                @(User.IsInRole("Admin") ? "Tugas" : "Tugas Saya")
+            </a>
+            <a asp-controller="Documents" asp-action="Index"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors @(ctrl == "Documents" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                Dokumen
+            </a>
+            <a asp-controller="Announcements" asp-action="Index"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors @(ctrl == "Announcements" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
+                Pengumuman
+            </a>
+            <a asp-controller="Reports" asp-action="Index"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors @(ctrl == "Reports" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                @(User.IsInRole("Admin") ? "Laporan" : "Laporan Saya")
+            </a>
+        </div>
+
+        @if (User.IsInRole("Admin")) {
+        <!-- Section: Admin -->
+        <p class="px-3 mt-5 mb-2 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Admin</p>
+        <div class="space-y-0.5">
+            <a asp-controller="Users" asp-action="Index"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors @(ctrl == "Users" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                Manajemen Intern
+            </a>
+        </div>
+        }
+    </nav>
+
+    <!-- Bottom: profile + logout -->
+    <div class="px-3 py-3 border-t border-slate-100 space-y-0.5">
+        <a asp-controller="Profile" asp-action="Index"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors @(ctrl == "Profile" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            Profil Saya
+        </a>
+        <form asp-area="Identity" asp-page="/Account/Logout" method="post">
+            <button type="submit" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                Keluar
+            </button>
+        </form>
+    </div>
+</aside>
+
+<!-- Main Content -->
+<div class="flex-1 flex flex-col min-h-screen overflow-auto">
+    <!-- Top Bar -->
+    <header class="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+            <!-- Hamburger button -->
+            <button onclick="toggleSidebar()" id="mainHeaderBurger" class="lg:hidden p-1.5 -ml-1 text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors" title="Menu">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <h2 class="text-base font-semibold text-slate-800">@ViewData["Title"]</h2>
+        </div>
+        <div class="flex items-center gap-3">
+            <a asp-controller="Notifications" asp-action="Index" class="relative p-2 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                </svg>
+                @if (unreadCount > 0) {
+                <span class="absolute top-1 right-1 bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center font-bold">@unreadCount</span>
+                }
+            </a>
+            <div class="flex items-center gap-2 pl-3 border-l border-slate-200">
+                <div class="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                    @((User.Identity?.Name ?? "U")[0].ToString().ToUpper())
+                </div>
+                <span class="text-sm text-slate-700 font-medium hidden sm:block">@User.Identity?.Name</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 p-6">
+        @if (TempData["Success"] != null) {
+        <div class="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">@TempData["Success"]</div>
+        }
+        @if (TempData["Error"] != null) {
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">@TempData["Error"]</div>
+        }
+        @RenderBody()
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 px-6 py-3 text-center text-xs text-slate-400 shrink-0">
+        &copy; @DateTime.Now.Year Prima Logic &mdash; InternHub
+    </footer>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+<script>
+    function toggleSidebar() {
+        var sidebar = document.getElementById('sidebar');
+        var overlay = document.getElementById('sidebarOverlay');
+        var headerBurger = document.getElementById('mainHeaderBurger');
+        
+        if (window.innerWidth >= 1024) {
+            sidebar.classList.toggle('lg:-ml-64');
+            if (headerBurger) headerBurger.classList.toggle('lg:hidden');
+        } else {
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+    }
+    // Close sidebar on nav link click (mobile)
+    document.querySelectorAll('#sidebar a, #sidebar button[type=submit]').forEach(function(el) {
+        el.addEventListener('click', function() {
+            if (window.innerWidth < 1024) {
+                var sidebar = document.getElementById('sidebar');
+                var overlay = document.getElementById('sidebarOverlay');
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        });
+    });
+</script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

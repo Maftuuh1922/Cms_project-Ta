@@ -1,0 +1,110 @@
+@using TestCaseMS.Models
+@model IEnumerable<InternTask>
+@{
+    ViewData["Title"] = "Tasks";
+    var isAdmin = User.IsInRole("Admin");
+}
+
+<div class="space-y-4">
+    <!-- Header + Filter -->
+    <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+        <div class="flex flex-wrap gap-3 items-end">
+            <form method="get" class="flex flex-wrap gap-3 flex-1">
+                <input name="search" value="@ViewBag.Search" placeholder="Cari task..." class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 w-56"/>
+                <select name="status" class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                    <option value="">Semua Status</option>
+                    @foreach (var s in Enum.GetValues<TestCaseMS.Models.TaskStatus>()) {
+                        if (ViewBag.Status == s.ToString()) { <option value="@s" selected>@s</option> }
+                        else { <option value="@s">@s</option> }
+                    }
+                </select>
+                <select name="priority" class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                    <option value="">Semua Priority</option>
+                    @foreach (var p in Enum.GetValues<TaskPriority>()) {
+                        if (ViewBag.Priority == p.ToString()) { <option value="@p" selected>@p</option> }
+                        else { <option value="@p">@p</option> }
+                    }
+                </select>
+                <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700">Filter</button>
+                <a asp-action="Index" class="border px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Reset</a>
+            </form>
+            @if (isAdmin) {
+            <a asp-action="Create" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 whitespace-nowrap">+ Tambah Task</a>
+            }
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 border-b">
+                <tr>
+                    <th class="px-4 py-3 text-left text-gray-600 font-semibold">Judul</th>
+                    <th class="px-4 py-3 text-left text-gray-600 font-semibold">Priority</th>
+                    <th class="px-4 py-3 text-left text-gray-600 font-semibold">Status</th>
+                    <th class="px-4 py-3 text-left text-gray-600 font-semibold">Deadline</th>
+                    @if (isAdmin) { <th class="px-4 py-3 text-left text-gray-600 font-semibold">Ditugaskan</th> }
+                    <th class="px-4 py-3"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                @foreach (var t in Model) {
+                    var priorityClass = t.Priority switch {
+                        TaskPriority.High   => "bg-red-600 text-white",
+                        TaskPriority.Medium => "bg-amber-500 text-white",
+                        _                  => "bg-gray-500 text-white"
+                    };
+                    var statusClass = t.Status switch {
+                        TestCaseMS.Models.TaskStatus.Done        => "bg-green-600 text-white",
+                        TestCaseMS.Models.TaskStatus.OnProgress  => "bg-blue-600 text-white",
+                        TestCaseMS.Models.TaskStatus.NeedsReview => "bg-purple-600 text-white",
+                        TestCaseMS.Models.TaskStatus.Revision    => "bg-orange-500 text-white",
+                        _ => "bg-amber-400 text-white"
+                    };
+                    var isOverdue = t.Status != TestCaseMS.Models.TaskStatus.Done && t.Deadline < DateTime.Today;
+                <tr class="hover:bg-gray-50 @(isOverdue ? "bg-red-50" : "")">
+                    <td class="px-4 py-3 font-medium text-gray-800">
+                        <a asp-action="Details" asp-route-id="@t.Id" class="hover:text-blue-600">@t.Title</a>
+                        @if (isOverdue) { <span class="ml-2 text-xs text-red-500 font-normal">Overdue</span> }
+                    </td>
+                    <td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full @priorityClass">@t.Priority</span></td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full @statusClass">
+                            @if (t.Status == TestCaseMS.Models.TaskStatus.Done) {
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            } else if (t.Status == TestCaseMS.Models.TaskStatus.OnProgress) {
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            } else if (t.Status == TestCaseMS.Models.TaskStatus.NeedsReview) {
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            } else if (t.Status == TestCaseMS.Models.TaskStatus.Revision) {
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            } else {
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                            }
+                            @(t.Status == TestCaseMS.Models.TaskStatus.Done ? "Selesai" :
+                              t.Status == TestCaseMS.Models.TaskStatus.OnProgress ? "On Progress" :
+                              t.Status == TestCaseMS.Models.TaskStatus.NeedsReview ? "Perlu Review" :
+                              t.Status == TestCaseMS.Models.TaskStatus.Revision ? "Revisi" : "Todo")
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-gray-600">@t.Deadline.ToString("dd MMM yyyy")</td>
+                    @if (isAdmin) { <td class="px-4 py-3 text-gray-600">@(t.AssignedTo?.FullName ?? "-")</td> }
+                    <td class="px-4 py-3 text-right">
+                        <a asp-action="Details" asp-route-id="@t.Id" class="text-blue-600 hover:underline mr-3 text-xs">Detail</a>
+                        @if (isAdmin) {
+                        <a asp-action="Edit" asp-route-id="@t.Id" class="text-yellow-600 hover:underline mr-3 text-xs">Edit</a>
+                        <form asp-action="Delete" method="post" class="inline" onsubmit="return confirm('Hapus task ini?')">
+                            <input type="hidden" name="id" value="@t.Id"/>
+                            <button type="submit" class="text-red-500 hover:underline text-xs">Hapus</button>
+                        </form>
+                        }
+                    </td>
+                </tr>
+                }
+                @if (!Model.Any()) {
+                <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">Tidak ada task ditemukan.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

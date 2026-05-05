@@ -1,0 +1,22 @@
+@using TestCaseMS.Models
+@model Announcement
+@{
+    ViewData["Title"] = Model.Title;
+    var catClass = Model.Category switch {
+        AnnouncementCategory.Penting => "bg-red-100 text-red-700",
+        AnnouncementCategory.Reminder => "bg-yellow-100 text-yellow-700",
+        _ => "bg-blue-100 text-blue-700"
+    };
+}
+<div class="max-w-3xl">
+    <a asp-action="Index" class="text-sm text-blue-600 hover:underline mb-4 inline-block">&larr; Kembali</a>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-7">
+        <div class="flex items-center gap-2 mb-3">
+            <span class="text-xs px-2 py-0.5 rounded-full @catClass">@Model.Category</span>
+            <span class="text-xs text-gray-400">@Model.CreatedAt.ToString("dd MMMM yyyy")</span>
+        </div>
+        <h1 class="text-2xl font-bold text-gray-800 mb-2">@Model.Title</h1>
+        <p class="text-xs text-gray-400 mb-5">Oleh: @(Model.CreatedBy?.FullName ?? "-")</p>
+        <div class="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap border-t pt-5">@Model.Content</div>
+    </div>
+</div>
