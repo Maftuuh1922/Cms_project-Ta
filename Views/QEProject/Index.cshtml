@@ -1,0 +1,123 @@
+@model List<TestCaseMS.Models.QEProject>
+@{
+    ViewData["Title"] = "Proyek QE Testing";
+
+    string StatusColor(string s) => s switch {
+        "Active"    => "bg-green-100 text-green-700",
+        "Completed" => "bg-slate-100 text-slate-600",
+        "OnHold"    => "bg-yellow-100 text-yellow-700",
+        _           => "bg-slate-100 text-slate-500"
+    };
+    string StatusLabel(string s) => s switch {
+        "Active"    => "Aktif",
+        "Completed" => "Selesai",
+        "OnHold"    => "Ditahan",
+        _           => s
+    };
+    string BarColor(double p) => p >= 100 ? "bg-green-500" : p >= 70 ? "bg-blue-500" : p >= 30 ? "bg-yellow-500" : "bg-red-500";
+}
+
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800 dark:text-white">Proyek QE Testing</h1>
+        <p class="text-sm text-slate-500">Daftar seluruh proyek pengujian beserta progresnya.</p>
+    </div>
+    @if (User.IsInRole("Admin"))
+    {
+        <a asp-action="Create" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Proyek Baru
+        </a>
+    }
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm font-medium">✅ @TempData["Success"]</div>
+}
+
+@if (!Model.Any())
+{
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-16 text-center">
+        <svg class="w-14 h-14 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+        <h3 class="text-lg font-bold text-slate-700 mb-1">Belum Ada Proyek</h3>
+        <p class="text-sm text-slate-400 mb-6">Buat proyek pertama untuk mulai mengorganisir tugas QE testing.</p>
+        @if (User.IsInRole("Admin"))
+        {
+            <a asp-action="Create" class="inline-flex items-center gap-2 bg-blue-600 text-white font-bold py-2 px-5 rounded-xl">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Buat Proyek
+            </a>
+        }
+    </div>
+}
+else
+{
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        @foreach (var proj in Model)
+        {
+            var tasks      = proj.TestingTasks.ToList();
+            var withProg   = tasks.Where(t => t.Progress != null).ToList();
+            var totalCase  = withProg.Sum(t => t.Progress!.TotalTestCase);
+            var totalOk    = withProg.Sum(t => t.Progress!.OkCount);
+            var totalNotOk = withProg.Sum(t => t.Progress!.NotOkCount);
+            var totalBelum = withProg.Sum(t => t.Progress!.BelumDitestCount);
+            var pct        = totalCase > 0 ? Math.Round((double)totalOk / totalCase * 100, 1) : 0.0;
+            var modules    = tasks.Select(t => t.ParentModuleCode).Distinct().Count();
+            var interns    = tasks.Where(t => t.AssignedTo != null).Select(t => t.AssignedToId).Distinct().Count();
+
+            <a asp-action="Detail" asp-route-id="@proj.Id"
+               class="group bg-white rounded-2xl shadow-sm border border-slate-100 p-6 hover:shadow-md hover:border-blue-200 transition-all flex flex-col gap-4">
+
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 class="text-base font-bold text-slate-800 group-hover:text-blue-700 truncate">@proj.Name</h2>
+                        @if (!string.IsNullOrEmpty(proj.Client))
+                        {
+                            <p class="text-xs text-slate-400 mt-0.5 truncate">📦 @proj.Client</p>
+                        }
+                    </div>
+                    <span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full @StatusColor(proj.Status)">@StatusLabel(proj.Status)</span>
+                </div>
+
+                @if (!string.IsNullOrEmpty(proj.Description))
+                {
+                    <p class="text-xs text-slate-500 line-clamp-2 -mt-1">@proj.Description</p>
+                }
+
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-xs text-slate-400 font-medium">Progress</span>
+                        <span class="text-sm font-black text-slate-700">@pct%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-2">
+                        <div class="h-2 rounded-full transition-all @BarColor(pct)" style="width:@pct%"></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-slate-50 rounded-xl py-2">
+                        <p class="text-xs text-slate-400 font-medium">Modul</p>
+                        <p class="text-lg font-black text-slate-700">@modules</p>
+                    </div>
+                    <div class="bg-green-50 rounded-xl py-2">
+                        <p class="text-xs text-green-600 font-medium">OK</p>
+                        <p class="text-lg font-black text-green-700">@totalOk</p>
+                    </div>
+                    <div class="bg-blue-50 rounded-xl py-2">
+                        <p class="text-xs text-blue-500 font-medium">Intern</p>
+                        <p class="text-lg font-black text-blue-700">@interns</p>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-50 flex justify-between items-center text-[11px] text-slate-400">
+                    <span>⏳ Deadline: @proj.Deadline.ToString("dd MMM yyyy")</span>
+                    @if (!string.IsNullOrEmpty(proj.DriveFolderUrl))
+                    {
+                        <span class="text-blue-500 font-medium">📁 Drive</span>
+                    }
+                </div>
+            </a>
+        }
+    </div>
+}

@@ -24,7 +24,20 @@ public class TestingDashboardController : Controller
     {
         var isIntern = User.IsInRole("Intern");
         var userId = _userManager.GetUserId(User);
+        var vm = await BuildViewModelAsync(userId, isIntern);
+        return View(vm);
+    }
 
+    public async Task<IActionResult> ModulesPartial()
+    {
+        var isIntern = User.IsInRole("Intern");
+        var userId = _userManager.GetUserId(User);
+        var vm = await BuildViewModelAsync(userId, isIntern);
+        return PartialView("_ModulesPartial", vm);
+    }
+
+    private async Task<TestingDashboardViewModel> BuildViewModelAsync(string? userId, bool isIntern)
+    {
         var query = _db.TestingTasks.Include(t => t.Progress).AsQueryable();
 
         if (isIntern)
@@ -57,7 +70,7 @@ public class TestingDashboardController : Controller
 
         // Rollup logic
         var subGroups = tasks.Where(t => t.Progress != null).GroupBy(t => t.SubModuleCode).ToList();
-        
+
         var parentsDict = new Dictionary<string, ParentModuleProgress>();
 
         foreach (var parentKey in parentModulesConfig.Keys)
@@ -73,7 +86,7 @@ public class TestingDashboardController : Controller
         {
             var code = sub.Key;
             var parentCode = code.Split('.')[0]; // e.g., AKT.SET -> AKT
-            
+
             // If parent not in dict, put it under a generic parent or the code itself
             if (!parentsDict.ContainsKey(parentCode))
             {
@@ -89,7 +102,7 @@ public class TestingDashboardController : Controller
                 BelumCount = sub.Sum(x => x.Progress!.BelumDitestCount)
             };
             subProg.ProgressPercent = subProg.TotalTestCase > 0 ? Math.Round((double)subProg.OkCount / subProg.TotalTestCase * 100, 2) : 0;
-            
+
             parentsDict[parentCode].SubModules.Add(subProg);
         }
 
@@ -98,7 +111,7 @@ public class TestingDashboardController : Controller
             parent.TotalTestCase = parent.SubModules.Sum(s => s.TotalTestCase);
             parent.OkCount = parent.SubModules.Sum(s => s.OkCount);
             parent.ProgressPercent = parent.TotalTestCase > 0 ? Math.Round((double)parent.OkCount / parent.TotalTestCase * 100, 2) : 0;
-            
+
             if (parent.SubModules.Any())
             {
                 vm.ParentModules.Add(parent);
@@ -111,6 +124,6 @@ public class TestingDashboardController : Controller
         vm.TotalBelum = tasks.Where(t => t.Progress != null).Sum(t => t.Progress!.BelumDitestCount);
         vm.OverallProgress = vm.TotalTestCase > 0 ? Math.Round((double)vm.TotalOk / vm.TotalTestCase * 100, 2) : 0;
 
-        return View(vm);
+        return vm;
     }
 }

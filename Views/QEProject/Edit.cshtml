@@ -1,0 +1,44 @@
+@model TestCaseMS.Models.QEProject
+@{
+    ViewData["Title"] = "Edit Proyek";
+}
+
+<div class="mb-6 flex items-center gap-3">
+    <a asp-action="Detail" asp-route-id="@Model.Id" class="text-slate-400 hover:text-slate-600 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+    </a>
+    <h1 class="text-2xl font-bold text-slate-800">Edit Proyek</h1>
+</div>
+
+<div class="max-w-2xl">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-8">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
+            <partial name="_ProjectFormFields" model="Model" />
+            <div class="flex gap-3 pt-2">
+                <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow transition">
+                    Simpan Perubahan
+                </button>
+                <a asp-action="Detail" asp-route-id="@Model.Id"
+                   class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition text-center">
+                    Batal
+                </a>
+            </div>
+        </form>
+
+        @* Delete zone *@
+        <div class="mt-8 pt-6 border-t border-slate-100">
+            <p class="text-xs font-bold text-red-500 uppercase tracking-wider mb-3">Zona Berbahaya</p>
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
+                  onsubmit="return confirm('Hapus proyek ini? Tugas-tugas di dalamnya tidak akan ikut terhapus.')">
+                @Html.AntiForgeryToken()
+                <button type="submit"
+                        class="inline-flex items-center gap-2 text-red-600 hover:text-white hover:bg-red-600 border border-red-200 hover:border-red-600 font-semibold py-2 px-4 rounded-xl text-sm transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Hapus Proyek
+                </button>
+            </form>
+        </div>
+    </div>
+</div>

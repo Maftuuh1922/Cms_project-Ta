@@ -12,7 +12,9 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlServer(connectionString)
+           .ConfigureWarnings(w => w.Ignore(
+               Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
@@ -37,8 +39,11 @@ builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<SsrsReportService>();
 builder.Services.AddScoped<TestCaseMS.Services.GoogleSheetsService>();
+builder.Services.AddScoped<TestCaseMS.Services.GoogleDriveService>();
+builder.Services.AddScoped<TestCaseMS.Services.GoogleDocsParserService>();
 builder.Services.AddScoped<TestCaseMS.Jobs.SyncSheetsProgressJob>();
 
+builder.Services.AddSignalR();
 builder.Services.AddControllersWithViews();
 
 // Naikkan batas ukuran file upload (default Kestrel ~28.6MB)
@@ -64,6 +69,7 @@ else
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseAuthorization();
+app.MapHub<TestCaseMS.Hubs.TestingProgressHub>("/hubs/testingProgress");
 app.MapStaticAssets();
 
 app.UseHangfireDashboard("/hangfire");
@@ -88,6 +94,6 @@ RecurringJob.AddOrUpdate<NotificationService>(
 RecurringJob.AddOrUpdate<TestCaseMS.Jobs.SyncSheetsProgressJob>(
     "sync-google-sheets-progress",
     job => job.ExecuteAsync(),
-    "*/30 * * * *");
+    "*/2 * * * *");
 
 app.Run();

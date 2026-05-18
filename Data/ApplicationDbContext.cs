@@ -23,10 +23,13 @@ namespace TestCaseMS.Data
         public DbSet<TestSuite> TestSuites { get; set; }
         public DbSet<TestCase> TestCases { get; set; }
         public DbSet<TestExecution> TestExecutions { get; set; }
-        
+
         // QE Testing Management
         public DbSet<TestingTask> TestingTasks { get; set; }
         public DbSet<TestingProgress> TestingProgresses { get; set; }
+        public DbSet<QEProject> QEProjects { get; set; }
+        public DbSet<IssueLog> IssueLogs { get; set; }
+        public DbSet<IssueLogScreen> IssueLogScreens { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -149,6 +152,57 @@ namespace TestCaseMS.Data
                 .WithOne(t => t.Progress)
                 .HasForeignKey<TestingProgress>(p => p.TestingTaskId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // QEProject
+            builder.Entity<QEProject>()
+                .HasOne(p => p.CreatedBy)
+                .WithMany()
+                .HasForeignKey(p => p.CreatedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<TestingTask>()
+                .HasOne(t => t.QEProject)
+                .WithMany(p => p.TestingTasks)
+                .HasForeignKey(t => t.QEProjectId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            builder.Entity<TestingTask>()
+                .HasOne(t => t.PIC)
+                .WithMany()
+                .HasForeignKey(t => t.PICId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // IssueLog
+            builder.Entity<IssueLog>()
+                .HasOne(i => i.TestingTask)
+                .WithMany(t => t.IssueLogs)
+                .HasForeignKey(i => i.TestingTaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<IssueLog>()
+                .HasOne(i => i.ReportedBy)
+                .WithMany()
+                .HasForeignKey(i => i.ReportedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<IssueLog>()
+                .HasOne(i => i.AssignedTo)
+                .WithMany()
+                .HasForeignKey(i => i.AssignedToId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // IssueLogScreen
+            builder.Entity<IssueLogScreen>()
+                .HasOne(s => s.IssueLog)
+                .WithMany(i => i.Screens)
+                .HasForeignKey(s => s.IssueLogId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<IssueLogScreen>()
+                .HasOne(s => s.UploadedBy)
+                .WithMany()
+                .HasForeignKey(s => s.UploadedById)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

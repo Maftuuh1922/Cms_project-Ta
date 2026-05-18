@@ -17,8 +17,8 @@ public class TestingTaskController : Controller
     private readonly GoogleSheetsService _sheets;
 
     public TestingTaskController(
-        ApplicationDbContext db, 
-        UserManager<ApplicationUser> userManager, 
+        ApplicationDbContext db,
+        UserManager<ApplicationUser> userManager,
         NotificationService notif,
         GoogleSheetsService sheets)
     {
@@ -35,60 +35,77 @@ public class TestingTaskController : Controller
             .Include(t => t.Progress)
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync();
-            
+
         return View(tasks);
     }
 
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create(int? projectId = null)
     {
-        ViewBag.Interns = await _userManager.GetUsersInRoleAsync("Intern");
-        return View(new TestingTask { Deadline = DateTime.Now.AddDays(7) });
+        ViewBag.Interns   = await _userManager.GetUsersInRoleAsync("Intern");
+        ViewBag.Projects  = await _db.QEProjects.OrderBy(p => p.Name).ToListAsync();
+        ViewBag.AllUsers  = await _db.Users.Where(u => u.IsActive).OrderBy(u => u.FullName).ToListAsync();
+        return View(new TestingTask { Deadline = DateTime.Now.AddDays(7), QEProjectId = projectId });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(TestingTask model)
     {
-        model.AssignedById = _userManager.GetUserId(User)!;
-        model.CreatedAt = DateTime.Now;
-        model.IsActive = true;
-        
-        string assignedToId = model.AssignedToId;
+        model.AssignedById  = _userManager.GetUserId(User)!;
+        model.CreatedAt     = DateTime.Now;
+        model.IsActive      = true;
+        model.ReadyStatus   = "Pending";
+        model.ParentModuleCode = (model.SubModuleCode ?? "").Split('.')[0];
 
+        string assignedToId = model.AssignedToId ?? "";
+
+        // Remove navigation properties and server-set fields from validation
         ModelState.Remove(nameof(model.AssignedById));
         ModelState.Remove(nameof(model.AssignedBy));
         ModelState.Remove(nameof(model.AssignedToId));
         ModelState.Remove(nameof(model.AssignedTo));
+        ModelState.Remove(nameof(model.ParentModuleCode));
+        ModelState.Remove(nameof(model.ReadyStatus));
+        ModelState.Remove(nameof(model.ReadyAt));
+        ModelState.Remove(nameof(model.PIC));
+        ModelState.Remove(nameof(model.PICId));
+        ModelState.Remove(nameof(model.QEProject));
+        ModelState.Remove(nameof(model.IssueLogs));
+        ModelState.Remove(nameof(model.Progress));
 
         if (!ModelState.IsValid)
         {
-            ViewBag.Interns = await _userManager.GetUsersInRoleAsync("Intern");
+            // Re-populate all ViewBag data
+            ViewBag.Interns  = await _userManager.GetUsersInRoleAsync("Intern");
+            ViewBag.Projects = await _db.QEProjects.OrderBy(p => p.Name).ToListAsync();
+            ViewBag.AllUsers = await _db.Users.Where(u => u.IsActive).OrderBy(u => u.FullName).ToListAsync();
             return View(model);
         }
-
-        // Generate ParentModuleCode based on SubModuleCode (e.g. AKT.SET -> AKT)
-        model.ParentModuleCode = model.SubModuleCode.Split('.')[0];
 
         if (assignedToId == "ALL")
         {
             var interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
             var tasksToCreate = new List<TestingTask>();
-            
+
             foreach (var intern in interns)
             {
                 var newTask = new TestingTask
                 {
-                    Title = model.Title,
-                    Description = model.Description,
-                    Instructions = model.Instructions,
+                    Title           = model.Title,
+                    Description     = model.Description,
+                    Instructions    = model.Instructions,
                     GoogleSheetsUrl = model.GoogleSheetsUrl,
-                    SubModuleCode = model.SubModuleCode,
-                    ParentModuleCode = model.ParentModuleCode,
-                    Deadline = model.Deadline,
-                    CreatedAt = model.CreatedAt,
-                    IsActive = true,
-                    AssignedById = model.AssignedById,
-                    AssignedToId = intern.Id
+                    GoogleDocsUrl   = model.GoogleDocsUrl,
+                    SubModuleCode   = model.SubModuleCode,
+                    ParentModuleCode= model.ParentModuleCode,
+                    Deadline        = model.Deadline,
+                    CreatedAt       = model.CreatedAt,
+                    IsActive        = true,
+                    ReadyStatus     = "Pending",
+                    QEProjectId     = model.QEProjectId,
+                    PICId           = model.PICId,
+                    AssignedById    = model.AssignedById,
+                    AssignedToId    = intern.Id
                 };
                 tasksToCreate.Add(newTask);
             }
@@ -134,13 +151,13 @@ public class TestingTaskController : Controller
         if (task == null) return NotFound();
         return View(task);
     }
-    
+
     [HttpPost]
     public async Task<IActionResult> SyncNow(int id)
     {
         var task = await _db.TestingTasks.Include(t => t.Progress).FirstOrDefaultAsync(t => t.Id == id);
         if (task == null || string.IsNullOrEmpty(task.GoogleSheetsUrl)) return NotFound();
-        
+
         var sheetId = _sheets.ExtractSpreadsheetId(task.GoogleSheetsUrl);
         if (!string.IsNullOrEmpty(sheetId))
         {
@@ -148,7 +165,7 @@ public class TestingTaskController : Controller
             {
                 var (total, ok, notOk, belum) = await _sheets.ReadSheetProgressAsync(sheetId, "");
                 var percent = total > 0 ? Math.Round((double)ok / total * 100, 2) : 0;
-                
+
                 if (task.Progress == null)
                 {
                     task.Progress = new TestingProgress

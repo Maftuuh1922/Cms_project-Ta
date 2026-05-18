@@ -1,0 +1,64 @@
+@model TestCaseMS.Models.QEProject
+
+<div class="space-y-5 mb-6">
+    <div asp-validation-summary="ModelOnly" class="text-red-600 text-sm bg-red-50 p-3 rounded-xl"></div>
+
+    @* Nama Proyek *@
+    <div>
+        <label asp-for="Name" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Nama Proyek <span class="text-red-500">*</span></label>
+        <input asp-for="Name" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent"
+               placeholder="cth: BPJS Kesehatan v2.0" />
+        <span asp-validation-for="Name" class="text-red-500 text-xs mt-1"></span>
+    </div>
+
+    @* Client *@
+    <div>
+        <label asp-for="Client" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Nama Klien</label>
+        <input asp-for="Client" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+               placeholder="cth: BPJS Kesehatan" />
+    </div>
+
+    @* Deskripsi *@
+    <div>
+        <label asp-for="Description" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Deskripsi</label>
+        <textarea asp-for="Description" rows="3"
+                  class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  placeholder="Deskripsi singkat tentang proyek ini..."></textarea>
+    </div>
+
+    @* Tanggal *@
+    <div class="grid grid-cols-2 gap-4">
+        <div>
+            <label asp-for="StartDate" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tanggal Mulai</label>
+            <input asp-for="StartDate" type="date"
+                   class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+        </div>
+        <div>
+            <label asp-for="Deadline" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Deadline <span class="text-red-500">*</span></label>
+            <input asp-for="Deadline" type="date"
+                   class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+        </div>
+    </div>
+
+    @* Status *@
+    <div>
+        <label asp-for="Status" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Status</label>
+        <select asp-for="Status" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <option value="Active">🟢 Aktif</option>
+            <option value="OnHold">🟡 Ditahan (On Hold)</option>
+            <option value="Completed">✅ Selesai</option>
+        </select>
+    </div>
+
+    @* Google Drive Folder *@
+    <div>
+        <label asp-for="DriveFolderUrl" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+            Google Drive Folder URL
+            <span class="text-[10px] font-normal text-slate-400 normal-case ml-1">(opsional — folder utama dokumen proyek)</span>
+        </label>
+        <input asp-for="DriveFolderUrl" type="url"
+               class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 font-mono"
+               placeholder="https://drive.google.com/drive/folders/..." />
+        <p class="text-[10px] text-slate-400 mt-1">📁 Paste link Google Drive folder yang berisi semua dokumen test case proyek ini.</p>
+    </div>
+</div>

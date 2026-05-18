@@ -1,0 +1,482 @@
+@model TestCaseMS.Models.QEProject
+@using TestCaseMS.Models
+@{
+    ViewData["Title"] = Model.Name;
+
+    string BarColor(double p)  => p >= 100 ? "bg-green-500" : p >= 70 ? "bg-blue-500" : p >= 30 ? "bg-yellow-500" : "bg-red-400";
+    string TextColor(double p) => p >= 100 ? "text-green-600" : p >= 70 ? "text-blue-600" : p >= 30 ? "text-yellow-600" : "text-red-500";
+    string StatusBadge(string s) => s switch {
+        "Active"    => "bg-green-100 text-green-700",
+        "Completed" => "bg-slate-100 text-slate-600",
+        "OnHold"    => "bg-yellow-100 text-yellow-700",
+        _ => "bg-slate-100 text-slate-500"
+    };
+    string StatusLabel(string s) => s switch {
+        "Active" => "Aktif", "Completed" => "Selesai", "OnHold" => "Ditahan", _ => s
+    };
+    string ReadyBadge(string s) => s switch {
+        "Pending"     => "bg-slate-100 text-slate-500",
+        "ReadyToTest" => "bg-green-100 text-green-700",
+        "InProgress"  => "bg-blue-100 text-blue-700",
+        "Done"        => "bg-emerald-100 text-emerald-700",
+        _ => "bg-slate-100 text-slate-400"
+    };
+    string ReadyLabel(string s) => s switch {
+        "Pending"     => "⏳ Pending",
+        "ReadyToTest" => "✅ Siap Ditest",
+        "InProgress"  => "🔵 Sedang Ditest",
+        "Done"        => "🏁 Selesai",
+        _ => s
+    };
+    string PriorityColor(string p) => p switch {
+        "Critical" => "bg-red-500",
+        "High"     => "bg-orange-400",
+        "Medium"   => "bg-yellow-400",
+        _          => "bg-slate-300"
+    };
+
+    var allTasks   = Model.TestingTasks.ToList();
+    var withProg   = allTasks.Where(t => t.Progress != null).ToList();
+    var totalCase  = withProg.Sum(t => t.Progress!.TotalTestCase);
+    var totalOk    = withProg.Sum(t => t.Progress!.OkCount);
+    var totalNotOk = withProg.Sum(t => t.Progress!.NotOkCount);
+    var totalBelum = withProg.Sum(t => t.Progress!.BelumDitestCount);
+    var overallPct = totalCase > 0 ? Math.Round((double)totalOk / totalCase * 100, 1) : 0.0;
+
+    var parentGroups = allTasks
+        .GroupBy(t => t.ParentModuleCode)
+        .OrderBy(g => g.Key)
+        .ToList();
+
+    var isAdmin = User.IsInRole("Admin");
+    var availableTasks = ViewBag.AvailableTasks as List<TestingTask> ?? new();
+}
+
+@* ─── HEADER ──────────────────────────────────────────────────────────────── *@
+<div class="mb-5 flex items-start justify-between gap-4 flex-wrap">
+    <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+            <a asp-action="Index" class="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+            <h1 class="text-2xl font-bold text-slate-800 truncate">@Model.Name</h1>
+            <span class="shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full @StatusBadge(Model.Status)">@StatusLabel(Model.Status)</span>
+        </div>
+        <p class="text-sm text-slate-500 ml-7">
+            @if (!string.IsNullOrEmpty(Model.Client)){<span class="font-medium">📦 @Model.Client</span><span class="mx-1.5 text-slate-300">·</span>}
+            <span>⏳ Deadline: @Model.Deadline.ToString("dd MMMM yyyy")</span>
+            @if (!string.IsNullOrEmpty(Model.Description)){<span class="mx-1.5 text-slate-300">·</span><span>@Model.Description</span>}
+        </p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        @if (!string.IsNullOrEmpty(Model.DriveFolderUrl))
+        {
+            <a href="@Model.DriveFolderUrl" target="_blank"
+               class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-600 hover:text-blue-700 font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                Google Drive
+            </a>
+        }
+        @if (isAdmin)
+        {
+            <button onclick="document.getElementById('addModuleModal').classList.remove('hidden')"
+                    class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Tambah Modul
+            </button>
+            <a asp-controller="TestingTask" asp-action="Create" asp-route-projectId="@Model.Id"
+               class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-600 font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                Tugas Baru
+            </a>
+            <a asp-action="Edit" asp-route-id="@Model.Id"
+               class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:border-slate-400 text-slate-500 font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                Edit
+            </a>
+        }
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="mb-4 p-3.5 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm font-medium flex items-center gap-2">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+        @TempData["Success"]
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="mb-4 p-3.5 bg-red-50 border border-red-200 text-red-600 rounded-xl text-sm font-medium">⚠️ @TempData["Error"]</div>
+}
+
+@* ─── SUMMARY CARDS ────────────────────────────────────────────────────────── *@
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+        <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">Total Case</p>
+        <p class="text-2xl font-black text-slate-800">@totalCase</p>
+        <p class="text-[10px] text-slate-400 mt-0.5">@allTasks.Count tugas · @parentGroups.Count modul</p>
+    </div>
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+        <p class="text-[10px] font-bold text-green-600 uppercase mb-1">OK</p>
+        <p class="text-2xl font-black text-green-700">@totalOk</p>
+        <p class="text-[10px] text-slate-400 mt-0.5">Lulus uji</p>
+    </div>
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+        <p class="text-[10px] font-bold text-red-500 uppercase mb-1">NOT OK</p>
+        <p class="text-2xl font-black text-red-600">@totalNotOk</p>
+        <p class="text-[10px] text-slate-400 mt-0.5">
+            @{var openIssues = allTasks.Sum(t => t.IssueLogs.Count(i => i.Status == "Open" || i.Status == "InProgress" || i.Status == "Reopened"));}
+            @openIssues issue aktif
+        </p>
+    </div>
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+        <p class="text-[10px] font-bold text-blue-500 uppercase mb-1">Progress</p>
+        <p class="text-2xl font-black @TextColor(overallPct)">@overallPct%</p>
+        <div class="w-full bg-slate-100 rounded-full h-1.5 mt-1.5">
+            <div class="h-1.5 rounded-full transition-all @BarColor(overallPct)" style="width:@overallPct%"></div>
+        </div>
+    </div>
+</div>
+
+@* ─── MODULE GROUPS ────────────────────────────────────────────────────────── *@
+<div class="space-y-4">
+    @foreach (var parentGrp in parentGroups)
+    {
+        var parentCode  = parentGrp.Key;
+        var parentTasks = parentGrp.ToList();
+        var pWithProg   = parentTasks.Where(t => t.Progress != null).ToList();
+        var pTotal      = pWithProg.Sum(t => t.Progress!.TotalTestCase);
+        var pOk         = pWithProg.Sum(t => t.Progress!.OkCount);
+        var pPct        = pTotal > 0 ? Math.Round((double)pOk / pTotal * 100, 1) : 0.0;
+        var subGroups   = parentTasks.GroupBy(t => t.SubModuleCode).OrderBy(g => g.Key).ToList();
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            @* Parent header *@
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center text-xs font-black shrink-0">
+                        @parentCode.Substring(0, Math.Min(3, parentCode.Length))
+                    </div>
+                    <div>
+                        <span class="font-bold text-slate-800 text-sm">@parentCode</span>
+                        <span class="ml-2 text-xs text-slate-400">@subGroups.Count sub-modul · @pOk/@pTotal OK</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-32 hidden sm:block">
+                        <div class="flex justify-between mb-1"><span class="text-[10px] text-slate-400">@pPct%</span></div>
+                        <div class="w-full bg-slate-200 rounded-full h-1.5">
+                            <div class="h-1.5 rounded-full @BarColor(pPct)" style="width:@pPct%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* Sub-module rows *@
+            <div class="divide-y divide-slate-50">
+                @foreach (var subGrp in subGroups)
+                {
+                    var subCode   = subGrp.Key;
+                    var subTasks  = subGrp.ToList();
+                    var sWithProg = subTasks.Where(t => t.Progress != null).ToList();
+                    var sTotal    = sWithProg.Sum(t => t.Progress!.TotalTestCase);
+                    var sOk       = sWithProg.Sum(t => t.Progress!.OkCount);
+                    var sNotOk    = sWithProg.Sum(t => t.Progress!.NotOkCount);
+                    var sBelum    = sWithProg.Sum(t => t.Progress!.BelumDitestCount);
+                    var sPct      = sTotal > 0 ? Math.Round((double)sOk / sTotal * 100, 1) : 0.0;
+
+                    // Interns + PIC
+                    var assignees = subTasks.Where(t => t.AssignedTo != null)
+                                           .Select(t => t.AssignedTo!.FullName ?? t.AssignedTo.UserName ?? "?")
+                                           .Distinct().ToList();
+                    var picName   = subTasks.FirstOrDefault(t => t.PIC != null)?.PIC?.FullName
+                                ?? subTasks.FirstOrDefault(t => t.PIC != null)?.PIC?.UserName;
+
+                    // Status
+                    var readyStatus = subTasks.OrderByDescending(t => t.ReadyAt).First().ReadyStatus;
+
+                    // Issue counts
+                    var allIssues      = subTasks.SelectMany(t => t.IssueLogs).ToList();
+                    var openCount      = allIssues.Count(i => i.Status is "Open" or "Reopened" or "InProgress");
+                    var resolvedCount  = allIssues.Count(i => i.Status is "Resolved" or "Closed");
+
+                    var firstTask = subTasks.First();
+                    var sheetsUrl = firstTask.GoogleSheetsUrl;
+                    var docsUrl   = firstTask.GoogleDocsUrl;
+
+                    <div class="px-5 py-4 hover:bg-slate-50/70 transition group">
+                        <div class="flex flex-col sm:flex-row sm:items-start gap-3">
+
+                            @* LEFT: code + progress + status *@
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2 mb-2">
+                                    <span class="font-bold text-slate-800 text-sm">@subCode</span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full @ReadyBadge(readyStatus)">@ReadyLabel(readyStatus)</span>
+                                    @if (openCount > 0)
+                                    {
+                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-500">
+                                            🐛 @openCount issue
+                                        </span>
+                                    }
+                                </div>
+
+                                @* Progress bar *@
+                                <div class="flex items-center gap-2 mb-2">
+                                    <div class="flex-1 max-w-sm bg-slate-100 rounded-full h-1.5">
+                                        <div class="h-1.5 rounded-full @BarColor(sPct)" style="width:@sPct%"></div>
+                                    </div>
+                                    <span class="text-xs font-bold @TextColor(sPct) w-10 text-right">@sPct%</span>
+                                    <span class="text-[10px] text-slate-400">@sOk/@sTotal OK</span>
+                                    @if (sNotOk > 0) { <span class="text-[10px] text-red-400">@sNotOk ✗</span> }
+                                    @if (sBelum > 0) { <span class="text-[10px] text-slate-300">@sBelum belum</span> }
+                                </div>
+
+                                @* People *@
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    @if (!string.IsNullOrEmpty(picName))
+                                    {
+                                        <span class="inline-flex items-center gap-1 bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-medium">
+                                            <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 10a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0H3z"/></svg>
+                                            PIC: @picName
+                                        </span>
+                                    }
+                                    @foreach (var intern in assignees)
+                                    {
+                                        <span class="inline-flex items-center gap-1 bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium">
+                                            <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 10a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0H3z"/></svg>
+                                            @intern
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+
+                            @* RIGHT: action buttons *@
+                            <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                                @if (!string.IsNullOrEmpty(sheetsUrl))
+                                {
+                                    <a href="@sheetsUrl" target="_blank"
+                                       class="inline-flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-50 hover:bg-green-100 px-2.5 py-1.5 rounded-lg transition" title="Google Sheets">
+                                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                                        Sheets
+                                    </a>
+                                }
+                                @if (!string.IsNullOrEmpty(docsUrl))
+                                {
+                                    <button onclick="openDocsModal('@docsUrl','@subCode')"
+                                            class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition" title="Lihat Dokumen">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                        Docs
+                                    </button>
+                                }
+                                @* Issue Log *@
+                                <a asp-controller="IssueLog" asp-action="Index" asp-route-taskId="@firstTask.Id"
+                                   class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition
+                                          @(openCount > 0 ? "text-red-600 bg-red-50 hover:bg-red-100" : "text-slate-500 bg-slate-50 hover:bg-slate-100")"
+                                   title="Issue Log">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    @(openCount > 0 ? $"{openCount} Issue" : "Issue Log")
+                                </a>
+                                @if (isAdmin)
+                                {
+                                    @* Unlink *@
+                                    <form asp-action="UnlinkTask" asp-route-id="@Model.Id" method="post"
+                                          onsubmit="return confirm('Lepas modul @subCode dari proyek ini?')" class="inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="taskId" value="@firstTask.Id" />
+                                        <button type="submit" class="text-slate-300 hover:text-red-400 p-1.5 rounded-lg hover:bg-red-50 transition" title="Lepas dari proyek">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                        </button>
+                                    </form>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @* Empty state *@
+    @if (!parentGroups.Any())
+    {
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
+            <div class="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+            </div>
+            <h3 class="font-bold text-slate-700 mb-1 text-lg">Proyek ini belum punya modul</h3>
+            <p class="text-sm text-slate-400 mb-6 max-w-sm mx-auto">
+                Tambahkan modul (tugas testing) ke proyek ini agar progress dapat dipantau di sini.
+            </p>
+            @if (isAdmin)
+            {
+                <div class="flex items-center justify-center gap-3">
+                    <button onclick="document.getElementById('addModuleModal').classList.remove('hidden')"
+                            class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                        Hubungkan Tugas yang Ada
+                    </button>
+                    <a asp-controller="TestingTask" asp-action="Create" asp-route-projectId="@Model.Id"
+                       class="inline-flex items-center gap-2 bg-white border border-slate-200 hover:border-blue-400 text-slate-600 font-bold py-2.5 px-5 rounded-xl text-sm transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        Buat Tugas Baru
+                    </a>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@* ─── ADD MODULE MODAL ─────────────────────────────────────────────────────── *@
+@if (isAdmin)
+{
+    <div id="addModuleModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="document.getElementById('addModuleModal').classList.add('hidden')"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col z-10">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                <div>
+                    <h2 class="font-bold text-slate-800 text-lg">Tambah Modul ke Proyek</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Pilih tugas testing yang akan dimasukkan ke proyek <strong>@Model.Name</strong></p>
+                </div>
+                <button onclick="document.getElementById('addModuleModal').classList.add('hidden')"
+                        class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto flex-1 px-6 py-4">
+                @if (!availableTasks.Any())
+                {
+                    <div class="text-center py-10 text-slate-400">
+                        <svg class="w-10 h-10 mx-auto mb-3 text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                        <p class="font-medium text-sm">Semua tugas sudah terhubung ke proyek</p>
+                        <p class="text-xs mt-1">Buat tugas baru untuk menambah modul.</p>
+                        <a asp-controller="TestingTask" asp-action="Create" asp-route-projectId="@Model.Id"
+                           class="inline-flex items-center gap-1 mt-4 text-sm font-bold text-blue-600 hover:text-blue-800">
+                            + Buat Tugas Baru
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <form asp-action="LinkTasks" asp-route-id="@Model.Id" method="post" id="linkForm">
+                        @Html.AntiForgeryToken()
+                        @* Search filter *@
+                        <div class="mb-3">
+                            <input type="text" id="taskSearch" oninput="filterTasks()"
+                                   placeholder="Cari sub-modul atau judul..."
+                                   class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                        </div>
+                        @* Select all *@
+                        <label class="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 cursor-pointer mb-1">
+                            <input type="checkbox" id="selectAll" onchange="toggleAll(this)"
+                                   class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Pilih Semua</span>
+                        </label>
+                        <div id="taskList" class="space-y-1">
+                            @foreach (var t in availableTasks)
+                            {
+                                var internName = t.AssignedTo?.FullName ?? t.AssignedTo?.UserName ?? "Semua Intern";
+                                var hasProg    = t.Progress != null;
+                                <label class="task-row flex items-start gap-3 p-3 rounded-xl hover:bg-blue-50 cursor-pointer border border-transparent hover:border-blue-100 transition"
+                                       data-search="@t.SubModuleCode.ToLower() @t.Title.ToLower()">
+                                    <input type="checkbox" name="taskIds" value="@t.Id"
+                                           class="w-4 h-4 mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0" />
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-bold text-slate-800 text-sm">@t.SubModuleCode</span>
+                                            <span class="text-xs text-slate-400 truncate">@t.Title</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 mt-1 text-[11px] text-slate-400">
+                                            <span>👤 @internName</span>
+                                            @if (hasProg)
+                                            {
+                                                <span>·</span>
+                                                <span class="text-green-600 font-medium">@t.Progress!.OkCount/@t.Progress.TotalTestCase OK</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </label>
+                            }
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-slate-100 flex gap-3">
+                            <button type="submit"
+                                    class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition text-sm">
+                                Tambahkan ke Proyek
+                            </button>
+                            <button type="button" onclick="document.getElementById('addModuleModal').classList.add('hidden')"
+                                    class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition text-sm">
+                                Batal
+                            </button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@* ─── DOCS MODAL ───────────────────────────────────────────────────────────── *@
+<div id="docsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeDocsModal()"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col z-10">
+        <div class="flex items-center justify-between px-5 py-3 border-b border-slate-100">
+            <div>
+                <p class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Dokumen Test Case</p>
+                <h3 class="font-bold text-slate-800 text-sm" id="modalTitle">—</h3>
+            </div>
+            <div class="flex items-center gap-2">
+                <a id="modalOpenLink" href="#" target="_blank"
+                   class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                    Tab Baru
+                </a>
+                <button onclick="closeDocsModal()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="flex-1 relative">
+            <div id="docsLoader" class="absolute inset-0 flex items-center justify-center bg-white">
+                <div class="text-center"><svg class="w-8 h-8 text-slate-200 animate-spin mx-auto mb-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg><p class="text-sm text-slate-400">Memuat dokumen...</p></div>
+            </div>
+            <iframe id="docsFrame" src="" class="w-full h-full rounded-b-2xl border-0"
+                    onload="document.getElementById('docsLoader').style.display='none'"></iframe>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function buildEmbedUrl(url) {
+    if (!url) return '';
+    if (url.includes('docs.google.com/document'))     return url.replace(/\/edit.*$/, '/preview').replace(/\/pub.*$/, '/preview');
+    if (url.includes('docs.google.com/spreadsheets')) return url.replace(/\/edit.*$/, '/preview');
+    if (url.includes('docs.google.com/presentation')) return url.replace(/\/edit.*$/, '/preview');
+    return url;
+}
+function openDocsModal(rawUrl, code) {
+    document.getElementById('modalTitle').textContent = code;
+    document.getElementById('modalOpenLink').href = rawUrl;
+    document.getElementById('docsLoader').style.display = 'flex';
+    document.getElementById('docsFrame').src = buildEmbedUrl(rawUrl);
+    document.getElementById('docsModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+}
+function closeDocsModal() {
+    document.getElementById('docsModal').classList.add('hidden');
+    document.getElementById('docsFrame').src = '';
+    document.body.style.overflow = '';
+}
+function filterTasks() {
+    const q = document.getElementById('taskSearch').value.toLowerCase();
+    document.querySelectorAll('.task-row').forEach(row => {
+        row.style.display = row.dataset.search.includes(q) ? '' : 'none';
+    });
+}
+function toggleAll(cb) {
+    document.querySelectorAll('#taskList input[type=checkbox]').forEach(c => c.checked = cb.checked);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDocsModal(); document.getElementById('addModuleModal')?.classList.add('hidden'); } });
+</script>
+}

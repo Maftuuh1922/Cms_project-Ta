@@ -472,6 +472,116 @@ namespace TestCaseMS.Data.Migrations
                     b.ToTable("Tasks");
                 });
 
+            modelBuilder.Entity("TestCaseMS.Models.IssueLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActualResult")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("AssignedToId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ExpectedResult")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("IssueType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ReportedById")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Resolution")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("StepsToReproduce")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TestingTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedToId");
+
+                    b.HasIndex("ReportedById");
+
+                    b.HasIndex("TestingTaskId");
+
+                    b.ToTable("IssueLogs");
+                });
+
+            modelBuilder.Entity("TestCaseMS.Models.IssueLogScreen", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("IssueLogId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedById")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssueLogId");
+
+                    b.HasIndex("UploadedById");
+
+                    b.ToTable("IssueLogScreens");
+                });
+
             modelBuilder.Entity("TestCaseMS.Models.Notification", b =>
                 {
                     b.Property<int>("Id")
@@ -529,6 +639,54 @@ namespace TestCaseMS.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Projects");
+                });
+
+            modelBuilder.Entity("TestCaseMS.Models.QEProject", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Client")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedById")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("Deadline")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DriveFolderUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.ToTable("QEProjects");
                 });
 
             modelBuilder.Entity("TestCaseMS.Models.SpreadsheetFile", b =>
@@ -771,6 +929,9 @@ namespace TestCaseMS.Data.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("GoogleDocsUrl")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("GoogleSheetsUrl")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -781,10 +942,24 @@ namespace TestCaseMS.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PICId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<string>("ParentModuleCode")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("QEProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReadyAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReadyStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("SubModuleCode")
                         .IsRequired()
@@ -801,6 +976,10 @@ namespace TestCaseMS.Data.Migrations
                     b.HasIndex("AssignedById");
 
                     b.HasIndex("AssignedToId");
+
+                    b.HasIndex("PICId");
+
+                    b.HasIndex("QEProjectId");
 
                     b.ToTable("TestingTasks");
                 });
@@ -926,6 +1105,51 @@ namespace TestCaseMS.Data.Migrations
                     b.Navigation("CreatedBy");
                 });
 
+            modelBuilder.Entity("TestCaseMS.Models.IssueLog", b =>
+                {
+                    b.HasOne("TestCaseMS.Models.ApplicationUser", "AssignedTo")
+                        .WithMany()
+                        .HasForeignKey("AssignedToId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TestCaseMS.Models.ApplicationUser", "ReportedBy")
+                        .WithMany()
+                        .HasForeignKey("ReportedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestCaseMS.Models.TestingTask", "TestingTask")
+                        .WithMany("IssueLogs")
+                        .HasForeignKey("TestingTaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssignedTo");
+
+                    b.Navigation("ReportedBy");
+
+                    b.Navigation("TestingTask");
+                });
+
+            modelBuilder.Entity("TestCaseMS.Models.IssueLogScreen", b =>
+                {
+                    b.HasOne("TestCaseMS.Models.IssueLog", "IssueLog")
+                        .WithMany("Screens")
+                        .HasForeignKey("IssueLogId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TestCaseMS.Models.ApplicationUser", "UploadedBy")
+                        .WithMany()
+                        .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("IssueLog");
+
+                    b.Navigation("UploadedBy");
+                });
+
             modelBuilder.Entity("TestCaseMS.Models.Notification", b =>
                 {
                     b.HasOne("TestCaseMS.Models.ApplicationUser", "User")
@@ -935,6 +1159,17 @@ namespace TestCaseMS.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TestCaseMS.Models.QEProject", b =>
+                {
+                    b.HasOne("TestCaseMS.Models.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
                 });
 
             modelBuilder.Entity("TestCaseMS.Models.SpreadsheetFile", b =>
@@ -1031,9 +1266,23 @@ namespace TestCaseMS.Data.Migrations
                         .HasForeignKey("AssignedToId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("TestCaseMS.Models.ApplicationUser", "PIC")
+                        .WithMany()
+                        .HasForeignKey("PICId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TestCaseMS.Models.QEProject", "QEProject")
+                        .WithMany("TestingTasks")
+                        .HasForeignKey("QEProjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("AssignedBy");
 
                     b.Navigation("AssignedTo");
+
+                    b.Navigation("PIC");
+
+                    b.Navigation("QEProject");
                 });
 
             modelBuilder.Entity("TestCaseMS.Models.Announcement", b =>
@@ -1063,9 +1312,19 @@ namespace TestCaseMS.Data.Migrations
                     b.Navigation("Comments");
                 });
 
+            modelBuilder.Entity("TestCaseMS.Models.IssueLog", b =>
+                {
+                    b.Navigation("Screens");
+                });
+
             modelBuilder.Entity("TestCaseMS.Models.Project", b =>
                 {
                     b.Navigation("TestSuites");
+                });
+
+            modelBuilder.Entity("TestCaseMS.Models.QEProject", b =>
+                {
+                    b.Navigation("TestingTasks");
                 });
 
             modelBuilder.Entity("TestCaseMS.Models.TestCase", b =>
@@ -1080,6 +1339,8 @@ namespace TestCaseMS.Data.Migrations
 
             modelBuilder.Entity("TestCaseMS.Models.TestingTask", b =>
                 {
+                    b.Navigation("IssueLogs");
+
                     b.Navigation("Progress");
                 });
 #pragma warning restore 612, 618

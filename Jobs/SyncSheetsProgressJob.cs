@@ -1,9 +1,12 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using TestCaseMS.Controllers;
 using TestCaseMS.Data;
+using TestCaseMS.Hubs;
 using TestCaseMS.Models;
 using TestCaseMS.Services;
 
@@ -14,12 +17,18 @@ public class SyncSheetsProgressJob
     private readonly ApplicationDbContext _db;
     private readonly GoogleSheetsService _sheetsService;
     private readonly ILogger<SyncSheetsProgressJob> _logger;
+    private readonly IHubContext<TestingProgressHub> _hub;
 
-    public SyncSheetsProgressJob(ApplicationDbContext db, GoogleSheetsService sheetsService, ILogger<SyncSheetsProgressJob> logger)
+    public SyncSheetsProgressJob(
+        ApplicationDbContext db,
+        GoogleSheetsService sheetsService,
+        ILogger<SyncSheetsProgressJob> logger,
+        IHubContext<TestingProgressHub> hub)
     {
         _db = db;
         _sheetsService = sheetsService;
         _logger = logger;
+        _hub = hub;
     }
 
     public async Task ExecuteAsync()
@@ -39,7 +48,7 @@ public class SyncSheetsProgressJob
             try
             {
                 var (total, ok, notOk, belum) = await _sheetsService.ReadSheetProgressAsync(sheetId, "");
-                
+
                 var percent = total > 0 ? Math.Round((double)ok / total * 100, 2) : 0;
 
                 if (task.Progress == null)
@@ -80,6 +89,17 @@ public class SyncSheetsProgressJob
         }
 
         await _db.SaveChangesAsync();
+
+        // Broadcast updated summary to all connected SignalR clients
+        var allProgresses = await _db.TestingProgresses.ToListAsync();
+        var allTotal = allProgresses.Sum(p => p.TotalTestCase);
+        var allOk = allProgresses.Sum(p => p.OkCount);
+        var allNotOk = allProgresses.Sum(p => p.NotOkCount);
+        var allBelum = allProgresses.Sum(p => p.BelumDitestCount);
+        var overallProgress = allTotal > 0 ? Math.Round((double)allOk / allTotal * 100, 2) : 0;
+        var summaryDto = new ProgressSummaryDto(allTotal, allOk, allNotOk, allBelum, overallProgress);
+        await _hub.Clients.All.SendAsync("ProgressUpdated", summaryDto);
+
         _logger.LogInformation("Completed SyncSheetsProgressJob");
     }
 }
