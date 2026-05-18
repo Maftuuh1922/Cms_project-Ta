@@ -36,6 +36,8 @@ builder.Services.AddHangfireServer();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<SsrsReportService>();
+builder.Services.AddScoped<TestCaseMS.Services.GoogleSheetsService>();
+builder.Services.AddScoped<TestCaseMS.Jobs.SyncSheetsProgressJob>();
 
 builder.Services.AddControllersWithViews();
 
@@ -82,5 +84,10 @@ RecurringJob.AddOrUpdate<NotificationService>(
     "deadline-reminder",
     s => s.SendDeadlineRemindersAsync(),
     Cron.Daily(8));
+
+RecurringJob.AddOrUpdate<TestCaseMS.Jobs.SyncSheetsProgressJob>(
+    "sync-google-sheets-progress",
+    job => job.ExecuteAsync(),
+    "*/30 * * * *");
 
 app.Run();

@@ -1,168 +1,626 @@
 @using TestCaseMS.Models
 @model IEnumerable<Document>
 @{
-    ViewData["Title"] = "Dokumen";
+    ViewData["Title"] = "Pusat Data";
     var isAdmin = User.IsInRole("Admin");
-    var docCount = Model.Count();
+    var totalFiles = ViewBag.TotalFiles ?? 0;
+    var currentFolder = ViewBag.CurrentFolder as string ?? "";
+    
+    var folders = Model.Where(d => d.Type == "Folder").ToList();
+    var filesAndLinks = Model.Where(d => d.Type == "File" || d.Type == "Link").ToList();
+
+    // Breadcrumb logic
+    var pathParts = string.IsNullOrEmpty(currentFolder) ? new string[0] : currentFolder.Split('/');
 
     // File type icon helpers
-    string GetExt(string? f) => System.IO.Path.GetExtension(f ?? "").ToLower().TrimStart('.');
-    string FileIconBg(string ext) => ext switch {
-        "pdf" => "bg-red-50",
-        "doc" or "docx" => "bg-blue-50",
-        "xls" or "xlsx" => "bg-emerald-50",
-        "jpg" or "jpeg" or "png" or "gif" => "bg-purple-50",
-        "zip" or "rar" or "7z" => "bg-amber-50",
-        "ppt" or "pptx" => "bg-orange-50",
-        _ => "bg-slate-50"
-    };
-    string FileIconColor(string ext) => ext switch {
-        "pdf" => "text-red-500",
-        "doc" or "docx" => "text-blue-500",
-        "xls" or "xlsx" => "text-emerald-500",
-        "jpg" or "jpeg" or "png" or "gif" => "text-purple-500",
-        "zip" or "rar" or "7z" => "text-amber-500",
-        "ppt" or "pptx" => "text-orange-500",
-        _ => "text-slate-400"
-    };
-    string FileIconSvg(string ext) => ext switch {
-        "pdf" => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z'/>",
-        "doc" or "docx" => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'/>",
-        "xls" or "xlsx" => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z'/>",
-        "jpg" or "jpeg" or "png" or "gif" => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'/>",
-        _ => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13'/>"
-    };
+    string GetExt(Document d) {
+        if (d.Type == "Link" && !string.IsNullOrEmpty(d.LinkUrl)) {
+            var url = d.LinkUrl.ToLower();
+            if (url.Contains("spreadsheets") || url.Contains("excel") || url.Contains("sheets")) return "xls";
+            if (url.Contains("document") || url.Contains("word") || url.Contains("docs")) return "doc";
+            if (url.Contains("presentation") || url.Contains("slide")) return "ppt";
+            if (url.Contains("drive.google.com/drive/folders")) return "folder";
+            if (url.Contains("figma.com")) return "figma";
+            return "link";
+        }
+        return System.IO.Path.GetExtension(d.OriginalFileName ?? "").ToLower().TrimStart('.');
+    }
+
+    string FileIconColor(string type, string ext) {
+        if (type == "Folder" || ext == "folder") return "text-amber-600";
+        if (ext == "link") return "text-indigo-500";
+        if (ext == "figma") return "text-pink-500";
+        
+        return ext switch {
+            "pdf" => "text-red-500",
+            "doc" or "docx" => "text-blue-500",
+            "xls" or "xlsx" or "csv" => "text-emerald-500",
+            "jpg" or "jpeg" or "png" or "gif" => "text-purple-500",
+            "zip" or "rar" or "7z" => "text-amber-500",
+            "ppt" or "pptx" => "text-orange-500",
+            _ => "text-slate-400"
+        };
+    }
+    
+    string FileIconSvg(string type, string ext) {
+        if (type == "Folder" || ext == "folder") return "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z'/>";
+        if (ext == "link") return "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1'/>";
+        if (ext == "figma") return "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M12 2a4 4 0 00-4 4v8a4 4 0 104 4v-4a4 4 0 100-8V6a4 4 0 00-4-4z'/>"; // placeholder for figma
+
+        return ext switch {
+            "pdf" => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z'/>",
+            "doc" or "docx" => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'/>",
+            "xls" or "xlsx" or "csv" => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z'/>",
+            "jpg" or "jpeg" or "png" or "gif" => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'/>",
+            _ => "<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z'/>" // Standard generic document icon instead of paperclip
+        };
+    }
 
     string FormatSize(long bytes) {
+        if (bytes == 0) return "";
         if (bytes < 1024) return bytes + " B";
         if (bytes < 1048576) return (bytes / 1024.0).ToString("0.#") + " KB";
         return (bytes / 1048576.0).ToString("0.#") + " MB";
     }
-
-    string CategoryBg(string cat) => cat switch {
-        "SOP" => "bg-blue-50 text-blue-700 border-blue-100",
-        "Panduan" => "bg-emerald-50 text-emerald-700 border-emerald-100",
-        "Template" => "bg-amber-50 text-amber-700 border-amber-100",
-        "Laporan" => "bg-purple-50 text-purple-700 border-purple-100",
-        _ => "bg-slate-50 text-slate-600 border-slate-100"
-    };
 }
-<div class="space-y-5">
 
-    <!-- Page Header -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div class="px-6 py-5">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="bg-blue-50 rounded-xl p-2.5">
-                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
-                    </div>
-                    <div>
-                        <h1 class="text-lg font-bold text-slate-800">Pusat Dokumen</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">@docCount dokumen tersedia &bull; SOP, panduan, template & lainnya</p>
-                    </div>
-                </div>
-                @if (isAdmin) {
-                <a asp-action="Upload" class="inline-flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm hover:shadow transition-all">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    Upload Dokumen
-                </a>
+<div class="h-full flex flex-col -m-6 p-6 space-y-6">
+
+    <!-- Top Bar with Breadcrumbs & Actions -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        
+        <!-- Breadcrumbs -->
+        <div class="flex items-center gap-1.5 text-lg font-medium text-slate-800 flex-wrap">
+            <a asp-action="Index" asp-route-folder="" class="hover:bg-slate-200/50 px-2 py-1 rounded-lg transition-colors">Pusat Data</a>
+            @if (pathParts.Length > 0)
+            {
+                var cumulativePath = "";
+                for (int i = 0; i < pathParts.Length; i++)
+                {
+                    <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    
+                    cumulativePath = string.IsNullOrEmpty(cumulativePath) ? pathParts[i] : $"{cumulativePath}/{pathParts[i]}";
+                    
+                    if (i == pathParts.Length - 1) {
+                        <span class="font-bold text-slate-900 px-2 py-1">@pathParts[i]</span>
+                    } else {
+                        <a asp-action="Index" asp-route-folder="@cumulativePath" class="hover:bg-slate-200/50 px-2 py-1 rounded-lg transition-colors">@pathParts[i]</a>
+                    }
                 }
+            }
+        </div>
+
+        <div class="flex items-center gap-3">
+            <form method="get" class="relative hidden sm:flex gap-2" id="filterForm">
+                <input type="hidden" name="folder" value="@currentFolder" />
+                <div class="relative w-64">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input name="search" value="@ViewBag.Search" placeholder="Telusuri di sini..." class="w-full bg-white border border-slate-200 rounded-full pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"/>
+                </div>
+                <select name="sort" onchange="document.getElementById('filterForm').submit()" class="border border-slate-200 rounded-full px-3 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white shadow-sm">
+                    <option value="">Urutkan (Terbaru)</option>
+                    @if(ViewBag.Sort == "tanggal_lama") { <option value="tanggal_lama" selected>Terlama</option> } else { <option value="tanggal_lama">Terlama</option> }
+                    @if(ViewBag.Sort == "nama_asc") { <option value="nama_asc" selected>Nama (A-Z)</option> } else { <option value="nama_asc">Nama (A-Z)</option> }
+                    @if(ViewBag.Sort == "nama_desc") { <option value="nama_desc" selected>Nama (Z-A)</option> } else { <option value="nama_desc">Nama (Z-A)</option> }
+                </select>
+            </form>
+            
+            @if (isAdmin) {
+            <div class="relative flex items-center gap-2" id="dropdownContainer">
+                <button onclick="toggleLayout()" id="layoutToggleBtn" class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 shadow-sm transition-all" title="Ubah Tampilan">
+                <svg id="iconList" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                <svg id="iconGrid" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                </button>
+                <button onclick="toggleDropdown()" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-sm transition-all">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Baru
+                </button>
+                
+                <!-- Dropdown Menu -->
+                <div id="newDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-100 py-2 z-[60]">
+                    <button onclick="openModal('Folder')" class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-3">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1h-4.586a1 1 0 00-.707.293l-4.414 4.414a1 1 0 00-.293.707V19a2 2 0 01-2 2z"/></svg>
+                        Folder Baru
+                    </button>
+                    <div class="h-px bg-slate-100 my-1"></div>
+                    <button onclick="openModal('File')" class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-3">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                        Upload File
+                    </button>
+                    <button onclick="openModal('FolderUpload')" class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-3">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                        Upload Folder
+                    </button>
+                    <div class="h-px bg-slate-100 my-1"></div>
+                    <button onclick="openModal('Link')" class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-3">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                        Tautan Baru
+                    </button>
+                </div>
             </div>
+            }
         </div>
     </div>
 
-    <!-- Filter bar -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <form method="get" class="px-5 py-3.5 flex flex-wrap gap-2.5 items-center">
-            <div class="relative flex-1 min-w-[200px]">
-                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                <input name="search" value="@ViewBag.Search" placeholder="Cari judul dokumen..." class="w-full border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-slate-300"/>
+    <!-- Main Content Area -->
+    <div class="flex-1 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 overflow-y-auto min-h-[500px]">
+        @if (!Model.Any()) {
+            <div class="h-full flex flex-col items-center justify-center text-center">
+                <div class="w-24 h-24 mb-4">
+                    <svg class="w-full h-full text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+                </div>
+                <h3 class="text-lg font-medium text-slate-800">Tempat penyimpanan kosong</h3>
+                <p class="text-sm text-slate-500 mt-1">Gunakan tombol "Baru" untuk menambahkan file atau folder.</p>
             </div>
-            <select name="category" class="border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white min-w-[160px]">
-                <option value="">Semua Kategori</option>
-                @foreach (var c in Enum.GetValues<DocumentCategory>()) {
-                    if (ViewBag.Category == c.ToString()) { <option value="@c" selected>@c</option> }
-                    else { <option value="@c">@c</option> }
-                }
-            </select>
-            <button type="submit" class="inline-flex items-center gap-1.5 bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm hover:shadow transition-all">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                Cari
+        } else {
+            
+    <!-- Container for both views -->
+    <div id="viewContainer" class="opacity-0 transition-opacity duration-300">
+        
+        <!-- ================= GRID VIEW ================= -->
+        <div id="gridView" class="hidden">
+            @if (folders.Any()) {
+                <h3 class="text-sm font-semibold text-slate-600 mb-4">Folder</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 mb-8">
+                    @foreach (var f in folders) {
+                        var targetPath = string.IsNullOrEmpty(currentFolder) ? f.Title : $"{currentFolder}/{f.Title}";
+                        <div class="group relative bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-3 flex items-center gap-3 cursor-pointer transition-colors"
+                             onclick="window.location.href='?folder=@Uri.EscapeDataString(targetPath)'">
+                            <svg class="w-6 h-6 text-amber-500 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg>
+                            <span class="text-sm font-medium text-slate-700 truncate flex-1">@f.Title</span>
+                            
+                            @if (isAdmin) {
+                                <div class="relative ml-auto" onclick="event.stopPropagation();">
+                                    <button onclick="toggleMenu('gmenu-@f.Id')" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg>
+                                    </button>
+                                    <div id="gmenu-@f.Id" class="context-menu hidden absolute right-0 mt-1 w-40 bg-white rounded-lg shadow-lg border border-slate-100 py-1 z-10 text-left">
+                                        <form asp-action="TogglePrivacy" method="post">
+                                            <input type="hidden" name="id" value="@f.Id"/>
+                                            <button type="submit" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2">@(f.IsPublic ? "Jadikan Privat" : "Jadikan Publik")</button>
+                                        </form>
+                                        <button onclick="openShareModal(@f.Id, '@f.Title.Replace("'", "\\'")')" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2">Kirim / Share</button>
+                                        <div class="h-px bg-slate-100 my-1"></div>
+                                        <form asp-action="Delete" method="post" onsubmit="return confirm('Hapus folder ini beserta isinya?');">
+                                            <input type="hidden" name="id" value="@f.Id" />
+                                            <button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2">Hapus</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (filesAndLinks.Any()) {
+                <h3 class="text-sm font-semibold text-slate-600 mb-4">File</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    @foreach (var d in filesAndLinks) {
+                        var ext = GetExt(d);
+                        var isLink = d.Type == "Link";
+                        <div class="group relative bg-white border border-slate-200 hover:border-slate-300 rounded-xl p-4 flex flex-col gap-3 cursor-pointer transition-shadow hover:shadow-md"
+                             onclick="@(isLink ? $"window.open('{d.LinkUrl}', '_blank')" : $"window.open('/Documents/Download/{d.Id}', '_self')")">
+                            
+                            <div class="flex items-start justify-between">
+                                <div class="relative w-10 h-10 rounded-lg flex items-center justify-center bg-slate-50 group-hover:scale-110 transition-transform">
+                                    <svg class="w-6 h-6 @FileIconColor(d.Type, ext)" fill="none" stroke="currentColor" viewBox="0 0 24 24">@Html.Raw(FileIconSvg(d.Type, ext))</svg>
+                                    <div class="absolute -bottom-1 -right-1 bg-white rounded-full p-[3px] shadow-sm border border-slate-100 flex items-center justify-center">
+                                        @if (isLink) {
+                                            <svg class="w-3.5 h-3.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Tautan Eksternal"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                        } else {
+                                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="File Dokumen"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1" onclick="event.stopPropagation();">
+                                    @if (!d.IsPublic) { <span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-medium">Privat</span> }
+                                    
+                                    @if (!isLink) {
+                                        <a asp-action="Download" asp-route-id="@d.Id" title="Download" class="p-1 text-slate-400 hover:text-blue-600 rounded opacity-0 group-hover:opacity-100 transition-opacity"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg></a>
+                                    }
+                                    @if (isAdmin) {
+                                        <div class="relative">
+                                            <button onclick="toggleMenu('gfile-@d.Id')" class="p-1 text-slate-400 hover:text-slate-700 rounded opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg>
+                                            </button>
+                                            <div id="gfile-@d.Id" class="context-menu hidden absolute right-0 mt-1 w-40 bg-white rounded-lg shadow-lg border border-slate-100 py-1 z-10 text-left">
+                                                <form asp-action="TogglePrivacy" method="post"><input type="hidden" name="id" value="@d.Id"/><button type="submit" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">@(d.IsPublic ? "Jadikan Privat" : "Jadikan Publik")</button></form>
+                                                <button onclick="openShareModal(@d.Id, '@d.Title.Replace("'", "\\'")')" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Kirim / Share</button>
+                                                <div class="h-px bg-slate-100 my-1"></div>
+                                                <form asp-action="Delete" method="post" onsubmit="return confirm('Hapus file ini?');"><input type="hidden" name="id" value="@d.Id" /><button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Hapus</button></form>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-800 truncate group-hover:text-blue-600 transition-colors">@d.Title</h4>
+                                @if (isLink) { <p class="text-[11px] text-slate-400 truncate mt-0.5">@d.LinkUrl</p> }
+                                else { <p class="text-[11px] text-slate-400 truncate mt-0.5">@FormatSize(d.FileSize)</p> }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- ================= LIST VIEW ================= -->
+        <div id="listView" class="hidden">
+            <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+                <table class="w-full min-w-[800px] text-left text-sm whitespace-nowrap">
+                    <thead class="text-slate-500 border-b border-slate-200 bg-slate-50/50">
+                        <tr>
+                            <th class="px-4 py-3 font-medium">Nama</th>
+                            <th class="px-4 py-3 font-medium">Pemilik</th>
+                            <th class="px-4 py-3 font-medium">Terakhir diubah</th>
+                            <th class="px-4 py-3 font-medium">Ukuran</th>
+                            <th class="px-4 py-3 font-medium text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-slate-700">
+                        <!-- Folders in List View -->
+                        @foreach (var f in folders) {
+                            var targetPath = string.IsNullOrEmpty(currentFolder) ? f.Title : $"{currentFolder}/{f.Title}";
+                            <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors group cursor-pointer" onclick="window.location.href='?folder=@Uri.EscapeDataString(targetPath)'">
+                                <td class="px-4 py-3 flex items-center gap-3">
+                                    <svg class="w-6 h-6 text-amber-500" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg>
+                                    <span class="font-medium">@f.Title</span>
+                                </td>
+                                <td class="px-4 py-3 text-slate-500">
+                                    @(f.UploadedBy?.FullName ?? "Sistem")
+                                    @if (!f.IsPublic) { <span class="ml-2 text-[10px] bg-slate-200 px-1.5 py-0.5 rounded text-slate-600">Privat</span> }
+                                </td>
+                                <td class="px-4 py-3 text-slate-500">@f.CreatedAt.ToString("dd MMM yyyy")</td>
+                                <td class="px-4 py-3 text-slate-500">—</td>
+                                <td class="px-4 py-3 text-right" onclick="event.stopPropagation();">
+                                    @if (isAdmin) {
+                                        <div class="relative inline-block">
+                                            <button onclick="toggleMenu('lmenu-@f.Id')" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
+                                            <div id="lmenu-@f.Id" class="context-menu hidden absolute right-0 mt-1 w-40 bg-white rounded-lg shadow-lg border border-slate-100 py-1 z-10 text-left">
+                                                <form asp-action="TogglePrivacy" method="post"><input type="hidden" name="id" value="@f.Id"/><button type="submit" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2">@(f.IsPublic ? "Jadikan Privat" : "Jadikan Publik")</button></form>
+                                                <button onclick="openShareModal(@f.Id, '@f.Title.Replace("'", "\\'")')" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2">Kirim / Share</button>
+                                                <div class="h-px bg-slate-100 my-1"></div>
+                                                <form asp-action="Delete" method="post" onsubmit="return confirm('Hapus folder ini beserta isinya?');"><input type="hidden" name="id" value="@f.Id" /><button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2">Hapus</button></form>
+                                            </div>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+
+                        <!-- Files in List View -->
+                        @foreach (var d in filesAndLinks) {
+                            var ext = GetExt(d);
+                            var isLink = d.Type == "Link";
+                            <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors group cursor-pointer" onclick="@(isLink ? $"window.open('{d.LinkUrl}', '_blank')" : $"window.open('/Documents/Download/{d.Id}', '_self')")">
+                                <td class="px-4 py-3 flex items-center gap-3">
+                                    <div class="relative flex-shrink-0">
+                                        <svg class="w-6 h-6 @FileIconColor(d.Type, ext)" fill="none" stroke="currentColor" viewBox="0 0 24 24">@Html.Raw(FileIconSvg(d.Type, ext))</svg>
+                                        <div class="absolute -bottom-1 -right-1 bg-white rounded-full p-[1px] shadow-sm border border-slate-100 flex items-center justify-center">
+                                            @if (isLink) {
+                                                <svg class="w-2.5 h-2.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                            } else {
+                                                <svg class="w-2.5 h-2.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-col">
+                                        <span class="font-medium group-hover:text-blue-600 transition-colors">@d.Title</span>
+                                        @if (isLink) { <span class="text-[11px] text-slate-400">@d.LinkUrl</span> }
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-slate-500">
+                                    @(d.UploadedBy?.FullName ?? "Sistem")
+                                    @if (!d.IsPublic) { <span class="ml-2 text-[10px] bg-slate-200 px-1.5 py-0.5 rounded text-slate-600">Privat</span> }
+                                </td>
+                                <td class="px-4 py-3 text-slate-500">@d.CreatedAt.ToString("dd MMM yyyy")</td>
+                                <td class="px-4 py-3 text-slate-500">@(isLink ? "—" : FormatSize(d.FileSize))</td>
+                                <td class="px-4 py-3 text-right" onclick="event.stopPropagation();">
+                                    <div class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        @if (!isLink) {
+                                            <a asp-action="Download" asp-route-id="@d.Id" title="Download" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg></a>
+                                        }
+                                        @if (isAdmin) {
+                                            <div class="relative inline-block">
+                                                <button onclick="toggleMenu('lfile-@d.Id')" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
+                                                <div id="lfile-@d.Id" class="context-menu hidden absolute right-0 mt-1 w-40 bg-white rounded-lg shadow-lg border border-slate-100 py-1 z-10 text-left">
+                                                    <form asp-action="TogglePrivacy" method="post"><input type="hidden" name="id" value="@d.Id"/><button type="submit" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">@(d.IsPublic ? "Jadikan Privat" : "Jadikan Publik")</button></form>
+                                                    <button onclick="openShareModal(@d.Id, '@d.Title.Replace("'", "\\'")')" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Kirim / Share</button>
+                                                    <div class="h-px bg-slate-100 my-1"></div>
+                                                    <form asp-action="Delete" method="post" onsubmit="return confirm('Hapus file ini?');"><input type="hidden" name="id" value="@d.Id" /><button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Hapus</button></form>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+    </div>
+        }
+    </div>
+</div>
+
+<!-- Modal Dialog -->
+<div id="uploadModal" class="fixed inset-0 z-[100] hidden">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeModal()"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <h3 class="text-lg font-bold text-slate-800" id="modalTitle">Tambah Baru</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
-            <a asp-action="Index" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-500 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all">Reset</a>
+        </div>
+        
+        <form asp-action="UploadAction" method="post" enctype="multipart/form-data" class="p-6 space-y-4">
+            <input type="hidden" name="FolderName" value="@currentFolder" />
+            <input type="hidden" name="Type" id="modalType" value="File" />
+            <input type="hidden" name="IsPublic" value="true" /> <!-- Default public for simplicity, or add toggle if needed -->
+
+            <div id="titleGroup">
+                <label class="block text-sm font-medium text-slate-700 mb-1" id="titleLabel">Nama</label>
+                <input type="text" name="Title" id="titleInput" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+            </div>
+
+            <div id="linkGroup" class="hidden">
+                <label class="block text-sm font-medium text-slate-700 mb-1">URL Tautan</label>
+                <input type="url" name="LinkUrl" id="linkInput" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="https://" />
+            </div>
+
+            <div id="fileGroup" class="hidden">
+                <label class="block text-sm font-medium text-slate-700 mb-1">File Upload</label>
+                <input type="file" name="files" id="fileInput" multiple class="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+            </div>
+
+            <div class="pt-4 flex justify-end gap-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">Batal</button>
+                <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors" id="submitBtn">Simpan</button>
+            </div>
         </form>
     </div>
-
-    @if (!Model.Any()) {
-    <!-- Empty state -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-16 text-center">
-        <div class="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
-        </div>
-        <p class="text-slate-600 font-semibold">Belum ada dokumen</p>
-        <p class="text-sm text-slate-400 mt-1">Dokumen yang diupload akan muncul di sini</p>
-        @if (isAdmin) {
-        <a asp-action="Upload" class="inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm hover:shadow transition-all mt-5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Upload Dokumen Pertama
-        </a>
-        }
-    </div>
-    } else {
-    <!-- Document grid -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        @foreach (var d in Model) {
-        var ext = GetExt(d.OriginalFileName);
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-200 group flex flex-col">
-            <!-- Top section -->
-            <div class="p-4 pb-3 flex-1">
-                <div class="flex items-start justify-between mb-3">
-                    <div class="w-11 h-11 rounded-2xl @FileIconBg(ext) flex items-center justify-center flex-shrink-0">
-                        <svg class="w-5 h-5 @FileIconColor(ext)" fill="none" stroke="currentColor" viewBox="0 0 24 24">@Html.Raw(FileIconSvg(ext))</svg>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        @if (d.IsPublic) {
-                        <span class="text-[10px] bg-green-50 text-green-700 border border-green-100 px-2 py-0.5 rounded-lg font-semibold">Publik</span>
-                        } else {
-                        <span class="text-[10px] bg-slate-50 text-slate-500 border border-slate-100 px-2 py-0.5 rounded-lg font-semibold">Privat</span>
-                        }
-                    </div>
-                </div>
-                <h4 class="text-sm font-bold text-slate-800 truncate mb-0.5 group-hover:text-blue-600 transition-colors">@d.Title</h4>
-                <p class="text-xs text-slate-400 truncate mb-3">@d.OriginalFileName</p>
-                <div class="flex items-center flex-wrap gap-1.5">
-                    <span class="text-[10px] @CategoryBg(d.Category.ToString()) border px-2 py-0.5 rounded-lg font-semibold">@d.Category</span>
-                    <span class="text-[10px] bg-slate-50 text-slate-500 border border-slate-100 px-2 py-0.5 rounded-lg font-medium">v@(d.Version)</span>
-                    @if (!string.IsNullOrEmpty(ext)) {
-                    <span class="text-[10px] bg-slate-50 text-slate-400 border border-slate-100 px-2 py-0.5 rounded-lg font-medium uppercase">@ext</span>
-                    }
-                    <span class="text-[10px] text-slate-400">@FormatSize(d.FileSize)</span>
-                </div>
-            </div>
-            <!-- Footer -->
-            <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-between">
-                <div class="text-[10px] text-slate-400 leading-relaxed">
-                    <p class="font-medium text-slate-500">@(d.UploadedBy?.FullName ?? "—")</p>
-                    <p>@d.CreatedAt.ToString("dd MMM yyyy")</p>
-                </div>
-                <div class="flex items-center gap-0.5">
-                    <a asp-action="Download" asp-route-id="@d.Id" title="Unduh"
-                       class="w-8 h-8 rounded-xl flex items-center justify-center text-blue-600 hover:bg-blue-50 transition-colors">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                    </a>
-                    @if (isAdmin) {
-                    <form asp-action="Delete" method="post" class="inline" onsubmit="return confirm('Hapus dokumen ini?')">
-                        <input type="hidden" name="id" value="@d.Id"/>
-                        <button type="submit" title="Hapus" class="w-8 h-8 rounded-xl flex items-center justify-center text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                        </button>
-                    </form>
-                    }
-                </div>
-            </div>
-        </div>
-        }
-    </div>
-    }
 </div>
+
+@if (isAdmin) {
+<!-- Share Modal -->
+<div id="shareModal" class="fixed inset-0 z-[100] hidden">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeShareModal()"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <h3 class="text-lg font-bold text-slate-800">Bagikan <span id="shareTitle" class="text-blue-600"></span></h3>
+            <button onclick="closeShareModal()" class="text-slate-400 hover:text-slate-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        
+        <form asp-action="ShareAction" method="post" class="p-6 space-y-4">
+            <input type="hidden" name="id" id="shareDocId" />
+            
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Penerima</label>
+                <select name="targetUserIds" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white text-slate-700">
+                    <option value="ALL">Semua Intern</option>
+                    @if (ViewBag.Interns != null) {
+                        foreach (var user in ViewBag.Interns) {
+                            <option value="@user.Id">@user.FullName</option>
+                        }
+                    }
+                </select>
+                <p class="text-xs text-slate-500 mt-2">Penerima akan mendapat notifikasi instan. File otomatis diset "Publik" jika belum.</p>
+            </div>
+
+            <div class="pt-4 flex justify-end gap-2">
+                <button type="button" onclick="closeShareModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">Batal</button>
+                <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors">Kirim</button>
+            </div>
+        </form>
+    </div>
+</div>
+}
+
+@section Scripts {
+<script>
+    // Context Menu Logic
+    function toggleMenu(id) {
+        var menu = document.getElementById(id);
+        var isHidden = menu.classList.contains('hidden');
+        
+        document.querySelectorAll('.context-menu').forEach(m => m.classList.add('hidden'));
+        
+        if (isHidden) {
+            menu.classList.remove('hidden');
+            // If it's a list view menu, it needs fixed positioning so it breaks out of the table's container
+            if (id.startsWith('lmenu-') || id.startsWith('lfile-')) {
+                var btn = menu.previousElementSibling;
+                var rect = btn.getBoundingClientRect();
+                menu.style.position = 'fixed';
+                menu.style.top = (rect.bottom + 4) + 'px';
+                
+                // Align right edge of menu with right edge of button
+                var menuWidth = 160; // w-40 = 160px
+                var leftPos = rect.right - menuWidth;
+                
+                if (leftPos < 0) leftPos = rect.left; // fallback if it goes off left edge
+                
+                menu.style.left = leftPos + 'px';
+                menu.style.right = 'auto';
+                
+                menu.classList.remove('absolute');
+                menu.classList.add('z-[60]');
+            }
+        }
+    }
+
+    // Share Modal Logic
+    function openShareModal(id, title) {
+        document.getElementById('shareDocId').value = id;
+        document.getElementById('shareTitle').textContent = title;
+        document.getElementById('shareModal').classList.remove('hidden');
+        document.querySelectorAll('.context-menu').forEach(m => m.classList.add('hidden'));
+    }
+    
+    function closeShareModal() {
+        document.getElementById('shareModal').classList.add('hidden');
+    }
+
+    // Dropdown Logic
+    function toggleDropdown() {
+        document.getElementById('newDropdown').classList.toggle('hidden');
+    }
+
+    // Close menus when clicking outside
+    document.addEventListener('click', function(event) {
+        var dropdown = document.getElementById('newDropdown');
+        var container = document.getElementById('dropdownContainer');
+        if (container && !container.contains(event.target)) {
+            dropdown.classList.add('hidden');
+        }
+        
+        if (!event.target.closest('.relative')) {
+            document.querySelectorAll('.context-menu').forEach(m => m.classList.add('hidden'));
+        }
+    });
+
+    // Modal Logic
+    var modal = document.getElementById('uploadModal');
+    var modalTitle = document.getElementById('modalTitle');
+    var modalType = document.getElementById('modalType');
+    
+    var titleGroup = document.getElementById('titleGroup');
+    var linkGroup = document.getElementById('linkGroup');
+    var fileGroup = document.getElementById('fileGroup');
+    
+    var titleInput = document.getElementById('titleInput');
+    var linkInput = document.getElementById('linkInput');
+    var fileInput = document.getElementById('fileInput');
+    var submitBtn = document.getElementById('submitBtn');
+
+    function openModal(type) {
+        // close dropdown first
+        document.getElementById('newDropdown').classList.add('hidden');
+        
+        // Reset inputs
+        titleInput.value = '';
+        linkInput.value = '';
+        fileInput.value = '';
+        fileInput.removeAttribute('webkitdirectory');
+        fileInput.removeAttribute('directory');
+        
+        if (type === 'Folder') {
+            modalTitle.textContent = 'Folder Baru';
+            modalType.value = 'Folder';
+            titleGroup.classList.remove('hidden');
+            document.getElementById('titleLabel').textContent = 'Nama Folder';
+            linkGroup.classList.add('hidden');
+            fileGroup.classList.add('hidden');
+            submitBtn.textContent = 'Buat';
+            titleInput.required = true;
+            fileInput.required = false;
+            linkInput.required = false;
+        } 
+        else if (type === 'File') {
+            modalTitle.textContent = 'Upload File';
+            modalType.value = 'File';
+            titleGroup.classList.add('hidden'); // hide title for file upload to keep it simple like gdrive
+            linkGroup.classList.add('hidden');
+            fileGroup.classList.remove('hidden');
+            submitBtn.textContent = 'Upload';
+            titleInput.required = false;
+            fileInput.required = true;
+            linkInput.required = false;
+        }
+        else if (type === 'FolderUpload') {
+            modalTitle.textContent = 'Upload Folder';
+            modalType.value = 'File'; // server expects 'File'
+            fileInput.setAttribute('webkitdirectory', '');
+            fileInput.setAttribute('directory', '');
+            titleGroup.classList.add('hidden');
+            linkGroup.classList.add('hidden');
+            fileGroup.classList.remove('hidden');
+            submitBtn.textContent = 'Upload';
+            titleInput.required = false;
+            fileInput.required = true;
+            linkInput.required = false;
+        }
+        else if (type === 'Link') {
+            modalTitle.textContent = 'Tautan Baru';
+            modalType.value = 'Link';
+            titleGroup.classList.remove('hidden');
+            document.getElementById('titleLabel').textContent = 'Nama Tautan (Opsional)';
+            linkGroup.classList.remove('hidden');
+            fileGroup.classList.add('hidden');
+            submitBtn.textContent = 'Simpan';
+            titleInput.required = false;
+            fileInput.required = false;
+            linkInput.required = true;
+        }
+
+        modal.classList.remove('hidden');
+        if (type === 'Folder') {
+            setTimeout(() => titleInput.focus(), 100);
+        }
+    }
+
+    function closeModal() {
+        modal.classList.add('hidden');
+    }
+    // Layout Toggle Logic
+    var gridView = document.getElementById('gridView');
+    var listView = document.getElementById('listView');
+    var iconGrid = document.getElementById('iconGrid');
+    var iconList = document.getElementById('iconList');
+    var viewContainer = document.getElementById('viewContainer');
+    
+    function applyLayout(layout) {
+        if (layout === 'grid') {
+            gridView.classList.remove('hidden');
+            listView.classList.add('hidden');
+            iconList.classList.remove('hidden'); // Show list icon as the button changes to list
+            iconGrid.classList.add('hidden');
+        } else {
+            listView.classList.remove('hidden');
+            gridView.classList.add('hidden');
+            iconGrid.classList.remove('hidden'); // Show grid icon as the button changes to grid
+            iconList.classList.add('hidden');
+        }
+        // reveal container
+        viewContainer.classList.remove('opacity-0');
+    }
+
+    function toggleLayout() {
+        var current = localStorage.getItem('driveLayout') || 'list';
+        var next = current === 'list' ? 'grid' : 'list';
+        localStorage.setItem('driveLayout', next);
+        applyLayout(next);
+    }
+
+    // Initialize layout on load
+    document.addEventListener('DOMContentLoaded', function() {
+        var savedLayout = localStorage.getItem('driveLayout') || 'list';
+        applyLayout(savedLayout);
+    });
+</script>
+
+@if (TempData["ToastMessage"] != null) {
+<div id="toastMessage" class="fixed bottom-6 left-6 bg-slate-800 text-white px-4 py-3 rounded-lg shadow-xl border border-slate-700 flex items-center gap-3 z-[100] transition-opacity duration-500">
+    <div class="w-6 h-6 rounded-full bg-green-500/20 flex items-center justify-center">
+        <svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+    </div>
+    <span class="text-sm font-medium">@TempData["ToastMessage"]</span>
+    <button onclick="document.getElementById('toastMessage').style.display='none'" class="ml-4 text-slate-400 hover:text-white">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+</div>
+<script>
+    setTimeout(() => { 
+        var toast = document.getElementById('toastMessage');
+        if(toast) { toast.style.opacity = '0'; setTimeout(()=> toast.style.display = 'none', 500); }
+    }, 4000);
+</script>
+}
+}

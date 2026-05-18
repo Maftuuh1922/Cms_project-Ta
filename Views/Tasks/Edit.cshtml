@@ -68,7 +68,7 @@
                           required></textarea>
                 <span asp-validation-for="Description" class="text-red-500 text-xs mt-1 block"></span>
             </div>
-            <div>
+            <div id="technicalInstructionsContainer" class="@(Model.Category == "Testing" ? "hidden" : "")">
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
                     Instruksi Teknis <span class="ml-1 text-xs font-normal text-slate-400 normal-case tracking-normal">(opsional)</span>
                 </label>
@@ -86,20 +86,8 @@
         <!-- Card 3: Config fields -->
         <div class="bg-white rounded-b-2xl border border-slate-200/80 shadow-sm p-6 border-t-0 space-y-5">
 
-            <!-- Prioritas -->
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-3">Prioritas <span class="text-red-500">*</span></label>
-                <input type="hidden" asp-for="Priority" id="priorityInput" />
-                <div class="flex gap-3" id="priorityButtons">
-                    @foreach (var p in new[] { ("Low","🟢","green"), ("Medium","🟡","amber"), ("High","🔴","red") }) {
-                    <button type="button" onclick="selectPriority('@p.Item1')"
-                            class="priority-btn flex-1 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all @(Model.Priority.ToString() == p.Item1 ? $"border-{p.Item3}-{(p.Item1=="Medium"?"400":"500")} bg-{p.Item3}-50 text-{p.Item3}-700" : "border-slate-200 text-slate-600")"
-                            data-value="@p.Item1">
-                        @p.Item2 @p.Item1
-                    </button>
-                    }
-                </div>
-            </div>
+            <!-- Prioritas (Hidden) -->
+            <input type="hidden" asp-for="Priority" id="priorityInput" value="@Model.Priority" />
 
             <!-- Status -->
             <div>
@@ -133,7 +121,7 @@
 
             <!-- Estimasi + Referensi -->
             <div class="grid grid-cols-2 gap-4">
-                <div>
+                <div id="estimatedDurationContainer" class="@(Model.Category == "Testing" ? "hidden" : "")">
                     <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
                         Estimasi Durasi <span class="ml-1 text-xs font-normal text-slate-400 normal-case tracking-normal">(opsional)</span>
                     </label>
@@ -152,12 +140,37 @@
                     <input type="hidden" asp-for="EstimatedDuration" id="estimatedDurationHidden" />
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
-                        Referensi / Link <span class="ml-1 text-xs font-normal text-slate-400 normal-case tracking-normal">(opsional)</span>
+                    <label id="referenceLinkLabel" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">
+                        @(Model.Category == "Testing" ? "Dokumen Referensi / Lembar Kerja" : "Referensi / Link") <span id="referenceLinkOptionalText" class="ml-1 text-xs normal-case tracking-normal @(Model.Category == "Testing" ? "text-red-500 font-medium" : "text-slate-400 font-normal")">@(Model.Category == "Testing" ? "(Wajib untuk Testing)" : "(opsional)")</span>
                     </label>
-                    <input asp-for="ReferenceLink" type="url"
-                           class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-300 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"
-                           placeholder="https://..." />
+                    <div class="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200/60">
+                        <select id="folderSelect" onchange="document.getElementById('refLink').value = this.value"
+                                class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white shadow-sm">
+                            <option value="">-- Cari file dari Pusat Data Hub --</option>
+                            @if (ViewBag.Documents != null) {
+                                var docs = (IEnumerable<TestCaseMS.Models.Document>)ViewBag.Documents;
+                                var groups = docs.GroupBy(d => string.IsNullOrEmpty(d.FolderName) ? "Folder Utama" : d.FolderName);
+                                foreach(var g in groups) {
+                                    <optgroup label="📂 @g.Key">
+                                        @foreach(var d in g) {
+                                            var icon = d.Type == "Folder" ? "📁" : d.Type == "Link" ? "🔗" : "📄";
+                                            var url = d.Type == "Folder" ? $"/Documents?folder={(string.IsNullOrEmpty(d.FolderName) ? d.Title : d.FolderName + "/" + d.Title)}" : (d.Type == "Link" ? d.LinkUrl : d.FilePath);
+                                            <option value="@url">@icon @d.Title</option>
+                                        }
+                                    </optgroup>
+                                }
+                            }
+                        </select>
+                        
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                            </div>
+                            <input asp-for="ReferenceLink" id="refLink" type="text"
+                                   class="w-full pl-9 border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all shadow-sm"
+                                   placeholder="Atau tempel link eksternal di sini (Google Sheets, dsb)..." />
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -204,30 +217,35 @@
             });
             
             const ghContainer = document.getElementById('githubInputContainer');
-            if (ghContainer) {
-                if (value === 'Development') ghContainer.classList.remove('hidden');
-                else ghContainer.classList.add('hidden');
+            const techContainer = document.getElementById('technicalInstructionsContainer');
+            const estContainer = document.getElementById('estimatedDurationContainer');
+            const refLabel = document.getElementById('referenceLinkLabel');
+            const refLinkOptText = document.getElementById('referenceLinkOptionalText');
+            
+            if (value === 'Testing') {
+                if (ghContainer) ghContainer.classList.add('hidden');
+                if (techContainer) techContainer.classList.add('hidden');
+                if (estContainer) estContainer.classList.add('hidden');
+                refLabel.childNodes[0].textContent = 'Dokumen Referensi / Lembar Kerja ';
+                refLinkOptText.textContent = '(Wajib untuk Testing)';
+                refLinkOptText.classList.remove('text-slate-400');
+                refLinkOptText.classList.add('text-red-500', 'font-medium');
+                document.getElementById('refLink').required = true;
+            } else {
+                if (ghContainer && value === 'Development') ghContainer.classList.remove('hidden');
+                else if (ghContainer) ghContainer.classList.add('hidden');
+                
+                if (techContainer) techContainer.classList.remove('hidden');
+                if (estContainer) estContainer.classList.remove('hidden');
+                refLabel.childNodes[0].textContent = 'Referensi / Link ';
+                refLinkOptText.textContent = '(opsional)';
+                refLinkOptText.classList.remove('text-red-500', 'font-medium');
+                refLinkOptText.classList.add('text-slate-400');
+                document.getElementById('refLink').required = false;
             }
         }
 
-        function selectPriority(value) {
-            document.getElementById('priorityInput').value = value;
-            const cfg = {
-                Low:    ['border-green-500','bg-green-50','text-green-700'],
-                Medium: ['border-amber-400','bg-amber-50','text-amber-700'],
-                High:   ['border-red-500','bg-red-50','text-red-700']
-            };
-            document.querySelectorAll('.priority-btn').forEach(btn => {
-                const active = btn.dataset.value === value;
-                const [b, bg, t] = cfg[btn.dataset.value];
-                btn.classList.toggle(b, active);
-                btn.classList.toggle(bg, active);
-                btn.classList.toggle(t, active);
-                btn.classList.toggle('border-slate-200', !active);
-                btn.classList.toggle('text-slate-600', !active);
-                ['bg-green-50','bg-amber-50','bg-red-50'].forEach(c => { if (!active) btn.classList.remove(c); });
-            });
-        }
+
 
         function updateEstimatedDuration() {
             const v = document.getElementById('estValue').value.trim();
@@ -250,7 +268,6 @@
         }
 
         // Init
-        selectPriority('@Model.Priority');
         document.getElementById('estValue').value = '@estVal';
         document.getElementById('estUnit').value = '@(string.IsNullOrEmpty(estUnit) ? "Hari" : estUnit)';
         updateEstimatedDuration();

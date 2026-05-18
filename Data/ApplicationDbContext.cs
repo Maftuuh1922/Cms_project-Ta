@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TestCaseMS.Models;
 
@@ -15,12 +15,18 @@ namespace TestCaseMS.Data
         public DbSet<Announcement> Announcements { get; set; }
         public DbSet<AnnouncementRead> AnnouncementReads { get; set; }
         public DbSet<Notification> Notifications { get; set; }
+        public DbSet<SpreadsheetFile> SpreadsheetFiles { get; set; }
+        public DbSet<InternReport> InternReports { get; set; }
 
         // Test Case Management
         public DbSet<Project> Projects { get; set; }
         public DbSet<TestSuite> TestSuites { get; set; }
         public DbSet<TestCase> TestCases { get; set; }
         public DbSet<TestExecution> TestExecutions { get; set; }
+        
+        // QE Testing Management
+        public DbSet<TestingTask> TestingTasks { get; set; }
+        public DbSet<TestingProgress> TestingProgresses { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -84,6 +90,28 @@ namespace TestCaseMS.Data
                 .Property(a => a.Category)
                 .HasConversion<string>();
 
+            builder.Entity<SpreadsheetFile>()
+                .HasOne(s => s.UploadedBy)
+                .WithMany()
+                .HasForeignKey(s => s.UploadedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<SpreadsheetFile>()
+                .HasOne(s => s.AssignedTo)
+                .WithMany()
+                .HasForeignKey(s => s.AssignedToId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<InternReport>()
+                .HasOne(r => r.Intern)
+                .WithMany()
+                .HasForeignKey(r => r.InternId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<InternReport>()
+                .Property(r => r.Type)
+                .HasConversion<string>();
+
             // Test Case Management
             builder.Entity<TestSuite>()
                 .HasOne(ts => ts.Project)
@@ -101,6 +129,25 @@ namespace TestCaseMS.Data
                 .HasOne(te => te.TestCase)
                 .WithMany(tc => tc.TestExecutions)
                 .HasForeignKey(te => te.TestCaseId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // QE Testing Management
+            builder.Entity<TestingTask>()
+                .HasOne(t => t.AssignedTo)
+                .WithMany()
+                .HasForeignKey(t => t.AssignedToId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<TestingTask>()
+                .HasOne(t => t.AssignedBy)
+                .WithMany()
+                .HasForeignKey(t => t.AssignedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<TestingProgress>()
+                .HasOne(p => p.TestingTask)
+                .WithOne(t => t.Progress)
+                .HasForeignKey<TestingProgress>(p => p.TestingTaskId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
     }

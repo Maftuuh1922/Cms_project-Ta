@@ -22,8 +22,12 @@ namespace TestCaseMS.Models
 
         public DocumentCategory Category { get; set; } = DocumentCategory.Lainnya;
 
-        [Required]
-        public string FilePath { get; set; } = string.Empty;
+        public string? FilePath { get; set; } = string.Empty;
+
+        // New fields for Data Center
+        public string FolderName { get; set; } = string.Empty; 
+        public string Type { get; set; } = "File"; // "File", "Link", "Folder"
+        public string? LinkUrl { get; set; }
 
         public string OriginalFileName { get; set; } = string.Empty;
 

@@ -1,14 +1,13 @@
-@using TestCaseMS.Models
-@model Document
 @{
-    ViewData["Title"] = "Upload Dokumen";
+    ViewData["Title"] = "Tambah Data";
+    var currentFolder = ViewBag.CurrentFolder as string ?? "";
 }
 <div class="max-w-2xl space-y-5">
 
     <!-- Back link -->
-    <a asp-action="Index" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-600 font-medium transition-colors">
+    <a asp-action="Index" asp-route-folder="@currentFolder" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-600 font-medium transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        Kembali ke Dokumen
+        Kembali ke Pusat Data
     </a>
 
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
@@ -16,65 +15,102 @@
         <div class="px-6 py-5 border-b border-slate-100">
             <div class="flex items-center gap-3">
                 <div class="bg-blue-50 rounded-xl p-2.5">
-                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 </div>
                 <div>
-                    <h2 class="text-lg font-bold text-slate-800">Upload Dokumen Baru</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Unggah file SOP, panduan, template, atau dokumen lainnya</p>
+                    <h2 class="text-lg font-bold text-slate-800">Tambah Data Baru</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        @if (string.IsNullOrEmpty(currentFolder)) {
+                            <span>Di lokasi: Root</span>
+                        } else {
+                            <span>Di lokasi: <strong>@currentFolder</strong></span>
+                        }
+                    </p>
                 </div>
             </div>
         </div>
 
         <!-- Form -->
-        <form asp-action="Upload" method="post" enctype="multipart/form-data" class="p-6 space-y-5">
+        <form asp-action="UploadAction" method="post" enctype="multipart/form-data" class="p-6 space-y-5">
+            <input type="hidden" name="FolderName" value="@currentFolder" />
+
+            <!-- Type Selector -->
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-3">Tipe Data <span class="text-red-500">*</span></label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="Type" value="File" class="peer sr-only" checked onchange="toggleForm('File')" />
+                        <div class="text-center px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-blue-500 peer-checked:bg-blue-50 text-slate-500 peer-checked:text-blue-700 font-semibold text-sm transition-all">
+                            File
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="Type" value="FolderUpload" class="peer sr-only" onchange="toggleForm('FolderUpload')" />
+                        <div class="text-center px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-blue-500 peer-checked:bg-blue-50 text-slate-500 peer-checked:text-blue-700 font-semibold text-sm transition-all" title="Upload isi folder sekaligus">
+                            Isi Folder
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="Type" value="Link" class="peer sr-only" onchange="toggleForm('Link')" />
+                        <div class="text-center px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-blue-500 peer-checked:bg-blue-50 text-slate-500 peer-checked:text-blue-700 font-semibold text-sm transition-all">
+                            Tautan (Link)
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="Type" value="Folder" class="peer sr-only" onchange="toggleForm('Folder')" />
+                        <div class="text-center px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-blue-500 peer-checked:bg-blue-50 text-slate-500 peer-checked:text-blue-700 font-semibold text-sm transition-all">
+                            Buat Folder
+                        </div>
+                    </label>
+                </div>
+            </div>
 
             <!-- Title -->
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Judul Dokumen <span class="text-red-500">*</span></label>
-                <input asp-for="Title" placeholder="Contoh: SOP Penggunaan Git" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-slate-300" required/>
+            <div id="titleContainer">
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Nama / Judul <span class="text-slate-400 font-normal lowercase">(opsional untuk file)</span></label>
+                <input name="Title" id="titleInput" placeholder="Ketik nama data..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-slate-300" />
             </div>
 
-            <!-- Category + Version -->
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Kategori</label>
-                    <select asp-for="Category" asp-items="Html.GetEnumSelectList<DocumentCategory>()" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white"></select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Versi</label>
-                    <input asp-for="Version" placeholder="1.0" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-slate-300"/>
-                </div>
+            <!-- Link -->
+            <div id="linkContainer" class="hidden">
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">URL Tautan <span class="text-red-500">*</span></label>
+                <input name="LinkUrl" type="url" placeholder="https://..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-slate-300" />
             </div>
 
-            <!-- File Upload Area -->
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">File <span class="text-red-500">*</span></label>
+            <!-- File / Folder Upload -->
+            <div id="fileContainer">
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Pilih File/Folder <span class="text-red-500">*</span></label>
                 <label id="dropZone" for="fileInput" class="relative flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-2xl p-8 cursor-pointer hover:border-blue-400 hover:bg-blue-50/30 transition-all group">
                     <div class="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center mb-3 group-hover:bg-blue-100 transition-colors">
                         <svg class="w-6 h-6 text-slate-400 group-hover:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
                     </div>
-                    <p id="fileLabel" class="text-sm font-medium text-slate-600">Klik atau seret file ke sini</p>
-                    <p id="fileSub" class="text-xs text-slate-400 mt-1">Maksimal 100 MB</p>
-                    <input type="file" name="file" id="fileInput" required class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"/>
+                    <p id="fileLabel" class="text-sm font-medium text-slate-600 text-center">Klik atau seret file ke sini</p>
+                    <p id="fileSub" class="text-xs text-slate-400 mt-1">Maksimal 500 MB</p>
+                    <input type="file" name="files" id="fileInput" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"/>
                 </label>
+            </div>
+
+            <div id="versionContainer">
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Versi (Opsional)</label>
+                <input name="Version" value="1.0" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-slate-300"/>
             </div>
 
             <!-- Public toggle -->
             <div class="flex items-center gap-3 bg-slate-50 rounded-xl px-4 py-3">
-                <input asp-for="IsPublic" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4" id="isPublic"/>
+                <input name="IsPublic" type="checkbox" value="true" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4" id="isPublic"/>
                 <div>
                     <label for="isPublic" class="text-sm font-medium text-slate-700 cursor-pointer">Dapat diakses oleh semua intern</label>
-                    <p class="text-xs text-slate-400 mt-0.5">Jika dicentang, semua intern bisa melihat & mengunduh dokumen ini</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Jika dicentang, semua intern bisa melihat data ini</p>
                 </div>
             </div>
 
             <!-- Actions -->
             <div class="flex items-center gap-3 pt-2">
                 <button type="submit" class="inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm hover:shadow transition-all">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-                    Upload Dokumen
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Simpan Data
                 </button>
-                <a asp-action="Index" class="px-5 py-2.5 rounded-xl text-sm font-medium text-slate-600 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all">Batal</a>
+                <a asp-action="Index" asp-route-folder="@currentFolder" class="px-5 py-2.5 rounded-xl text-sm font-medium text-slate-600 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all">Batal</a>
             </div>
         </form>
     </div>
@@ -86,13 +122,46 @@
     var fileLabel = document.getElementById('fileLabel');
     var fileSub = document.getElementById('fileSub');
     var dropZone = document.getElementById('dropZone');
+    var typeInputs = document.querySelectorAll('input[name="Type"]');
+
+    function toggleForm(type) {
+        // Reset file input behavior
+        if (type === 'FolderUpload') {
+            fileInput.setAttribute('webkitdirectory', '');
+            fileInput.setAttribute('directory', '');
+        } else {
+            fileInput.removeAttribute('webkitdirectory');
+            fileInput.removeAttribute('directory');
+        }
+
+        document.getElementById('titleContainer').classList.remove('hidden');
+        document.getElementById('versionContainer').classList.remove('hidden');
+
+        if (type === 'File' || type === 'FolderUpload') {
+            document.getElementById('linkContainer').classList.add('hidden');
+            document.getElementById('fileContainer').classList.remove('hidden');
+        } else if (type === 'Link') {
+            document.getElementById('linkContainer').classList.remove('hidden');
+            document.getElementById('fileContainer').classList.add('hidden');
+        } else if (type === 'Folder') {
+            document.getElementById('linkContainer').classList.add('hidden');
+            document.getElementById('fileContainer').classList.add('hidden');
+            document.getElementById('versionContainer').classList.add('hidden');
+            document.getElementById('titleInput').required = true;
+        }
+    }
 
     fileInput.addEventListener('change', function() {
         if (this.files.length > 0) {
-            var f = this.files[0];
-            var size = f.size < 1048576 ? (f.size / 1024).toFixed(1) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB';
-            fileLabel.textContent = f.name;
-            fileSub.textContent = size;
+            if (this.files.length === 1) {
+                var f = this.files[0];
+                var size = f.size < 1048576 ? (f.size / 1024).toFixed(1) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB';
+                fileLabel.textContent = f.name;
+                fileSub.textContent = size;
+            } else {
+                fileLabel.textContent = this.files.length + " file dipilih";
+                fileSub.textContent = "Siap diupload";
+            }
             dropZone.classList.add('border-blue-400', 'bg-blue-50/30');
             dropZone.classList.remove('border-slate-200');
         }

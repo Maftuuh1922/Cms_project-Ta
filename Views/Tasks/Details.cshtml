@@ -1,4 +1,4 @@
-﻿@using TestCaseMS.Models
+@using TestCaseMS.Models
 @model InternTask
 @inject Microsoft.AspNetCore.Identity.UserManager<TestCaseMS.Models.ApplicationUser> _userManager
 @{
@@ -63,10 +63,7 @@
             <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
                 <div class="flex-1 min-w-0">
                     <div class="flex flex-wrap gap-2 mb-3">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border @priorityColor.Item1">
-                            <span class="w-1.5 h-1.5 rounded-full @priorityColor.Item2"></span>
-                            @Model.Priority
-                        </span>
+
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border @statusColor.Item1">
                             @if (Model.Status == TestCaseMS.Models.TaskStatus.Done) {
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
@@ -107,6 +104,22 @@
                 <p class="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">@Model.Description</p>
             </div>
             }
+            
+            <!-- Reference / Sheet Link -->
+            @if (!string.IsNullOrEmpty(Model.ReferenceLink)) {
+            <div class="mb-6 flex flex-col sm:flex-row sm:items-center gap-3 bg-blue-50/50 border border-blue-200 rounded-xl p-4">
+                <div class="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0 text-blue-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h3 class="font-semibold text-slate-800 text-sm">@(Model.Category == "Testing" ? "Form Sheet / Google Sheet (QE)" : "Link Referensi")</h3>
+                    <p class="text-xs text-slate-500 truncate mt-0.5">@Model.ReferenceLink</p>
+                </div>
+                <a href="@Model.ReferenceLink" target="_blank" class="shrink-0 bg-white border border-slate-300 shadow-sm text-slate-700 hover:bg-slate-50 px-4 py-2 rounded-lg text-xs font-semibold transition">
+                    Buka Link
+                </a>
+            </div>
+            }
 
             <!-- Progress bar visual -->
             <div class="mb-6">
@@ -122,7 +135,7 @@
                         TestCaseMS.Models.TaskStatus.OnProgress=>40, TestCaseMS.Models.TaskStatus.NeedsReview=>80,
                         TestCaseMS.Models.TaskStatus.Revision=>60, TestCaseMS.Models.TaskStatus.Done=>100, _=>10 }) ? "text-blue-600 font-semibold" : "text-slate-300"; }
                     <span class="text-xs @StepClass(TestCaseMS.Models.TaskStatus.Todo)">Todo</span>
-                    <span class="text-xs @StepClass(TestCaseMS.Models.TaskStatus.OnProgress)">Dikerjakan</span>
+                    <span class="text-xs @StepClass(TestCaseMS.Models.TaskStatus.OnProgress)">@(Model.Category == "Testing" ? "Testing" : (Model.Category == "Development" ? "Coding" : "Dikerjakan"))</span>
                     <span class="text-xs @StepClass(TestCaseMS.Models.TaskStatus.NeedsReview)">Review</span>
                     <span class="text-xs text-slate-300">Revisi</span>
                     <span class="text-xs @StepClass(TestCaseMS.Models.TaskStatus.Done)">Selesai</span>
@@ -225,7 +238,7 @@
                 @* â”€â”€ NEEDS REVIEW â€” Admin action â”€â”€ *@
                 } else if (Model.Status == TestCaseMS.Models.TaskStatus.NeedsReview) {
                 @if (isAdmin) {
-                <p class="text-sm text-slate-600 mb-3 font-medium">Intern telah menyelesaikan task ini. Silakan review:</p>
+                <p class="text-sm text-slate-600 mb-3 font-medium">Intern telah menyelesaikan @(Model.Category == "Testing" ? "proses testing" : (Model.Category == "Development" ? "development" : "tugas")) ini. Silakan review:</p>
                 <div class="flex flex-wrap gap-3">
                     @* Approve *@
                     <form asp-action="UpdateStatus" method="post">
@@ -281,7 +294,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            Mulai Kerjakan
+                            @(Model.Category == "Testing" ? "Mulai Testing" : (Model.Category == "Development" ? "Mulai Coding" : "Mulai Kerjakan"))
                         </button>
                     </form>
                     }

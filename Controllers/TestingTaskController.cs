@@ -1,0 +1,187 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TestCaseMS.Data;
+using TestCaseMS.Models;
+using TestCaseMS.Services;
+
+namespace TestCaseMS.Controllers;
+
+[Authorize(Roles = "Admin")]
+public class TestingTaskController : Controller
+{
+    private readonly ApplicationDbContext _db;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly NotificationService _notif;
+    private readonly GoogleSheetsService _sheets;
+
+    public TestingTaskController(
+        ApplicationDbContext db, 
+        UserManager<ApplicationUser> userManager, 
+        NotificationService notif,
+        GoogleSheetsService sheets)
+    {
+        _db = db;
+        _userManager = userManager;
+        _notif = notif;
+        _sheets = sheets;
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        var tasks = await _db.TestingTasks
+            .Include(t => t.AssignedTo)
+            .Include(t => t.Progress)
+            .OrderByDescending(t => t.CreatedAt)
+            .ToListAsync();
+            
+        return View(tasks);
+    }
+
+    public async Task<IActionResult> Create()
+    {
+        ViewBag.Interns = await _userManager.GetUsersInRoleAsync("Intern");
+        return View(new TestingTask { Deadline = DateTime.Now.AddDays(7) });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(TestingTask model)
+    {
+        model.AssignedById = _userManager.GetUserId(User)!;
+        model.CreatedAt = DateTime.Now;
+        model.IsActive = true;
+        
+        string assignedToId = model.AssignedToId;
+
+        ModelState.Remove(nameof(model.AssignedById));
+        ModelState.Remove(nameof(model.AssignedBy));
+        ModelState.Remove(nameof(model.AssignedToId));
+        ModelState.Remove(nameof(model.AssignedTo));
+
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Interns = await _userManager.GetUsersInRoleAsync("Intern");
+            return View(model);
+        }
+
+        // Generate ParentModuleCode based on SubModuleCode (e.g. AKT.SET -> AKT)
+        model.ParentModuleCode = model.SubModuleCode.Split('.')[0];
+
+        if (assignedToId == "ALL")
+        {
+            var interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
+            var tasksToCreate = new List<TestingTask>();
+            
+            foreach (var intern in interns)
+            {
+                var newTask = new TestingTask
+                {
+                    Title = model.Title,
+                    Description = model.Description,
+                    Instructions = model.Instructions,
+                    GoogleSheetsUrl = model.GoogleSheetsUrl,
+                    SubModuleCode = model.SubModuleCode,
+                    ParentModuleCode = model.ParentModuleCode,
+                    Deadline = model.Deadline,
+                    CreatedAt = model.CreatedAt,
+                    IsActive = true,
+                    AssignedById = model.AssignedById,
+                    AssignedToId = intern.Id
+                };
+                tasksToCreate.Add(newTask);
+            }
+
+            _db.TestingTasks.AddRange(tasksToCreate);
+            await _db.SaveChangesAsync();
+
+            foreach (var task in tasksToCreate)
+            {
+                await _notif.CreateAsync(
+                    task.AssignedToId!,
+                    $"Tugas Testing Baru: {task.Title} ({task.SubModuleCode})",
+                    $"/MyTask/Detail/{task.Id}"
+                );
+            }
+        }
+        else
+        {
+            model.AssignedToId = string.IsNullOrEmpty(assignedToId) ? null : assignedToId;
+            _db.TestingTasks.Add(model);
+            await _db.SaveChangesAsync();
+
+            if (model.AssignedToId != null)
+            {
+                await _notif.CreateAsync(
+                    model.AssignedToId,
+                    $"Tugas Testing Baru: {model.Title} ({model.SubModuleCode})",
+                    $"/MyTask/Detail/{model.Id}"
+                );
+            }
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Detail(int id)
+    {
+        var task = await _db.TestingTasks
+            .Include(t => t.AssignedTo)
+            .Include(t => t.Progress)
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        if (task == null) return NotFound();
+        return View(task);
+    }
+    
+    [HttpPost]
+    public async Task<IActionResult> SyncNow(int id)
+    {
+        var task = await _db.TestingTasks.Include(t => t.Progress).FirstOrDefaultAsync(t => t.Id == id);
+        if (task == null || string.IsNullOrEmpty(task.GoogleSheetsUrl)) return NotFound();
+        
+        var sheetId = _sheets.ExtractSpreadsheetId(task.GoogleSheetsUrl);
+        if (!string.IsNullOrEmpty(sheetId))
+        {
+            try
+            {
+                var (total, ok, notOk, belum) = await _sheets.ReadSheetProgressAsync(sheetId, "");
+                var percent = total > 0 ? Math.Round((double)ok / total * 100, 2) : 0;
+                
+                if (task.Progress == null)
+                {
+                    task.Progress = new TestingProgress
+                    {
+                        TestingTaskId = task.Id,
+                        SubModuleCode = task.SubModuleCode,
+                        TotalTestCase = total,
+                        OkCount = ok,
+                        NotOkCount = notOk,
+                        BelumDitestCount = belum,
+                        ProgressPercent = percent,
+                        LastSyncAt = DateTime.Now
+                    };
+                    _db.TestingProgresses.Add(task.Progress);
+                }
+                else
+                {
+                    task.Progress.TotalTestCase = total;
+                    task.Progress.OkCount = ok;
+                    task.Progress.NotOkCount = notOk;
+                    task.Progress.BelumDitestCount = belum;
+                    task.Progress.ProgressPercent = percent;
+                    task.Progress.LastSyncAt = DateTime.Now;
+                    task.Progress.LastErrorMessage = null;
+                }
+                await _db.SaveChangesAsync();
+                TempData["Success"] = "Sync berhasil.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Gagal sync: " + ex.Message;
+            }
+        }
+        return RedirectToAction(nameof(Detail), new { id = task.Id });
+    }
+}

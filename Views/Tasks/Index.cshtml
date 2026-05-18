@@ -9,24 +9,39 @@
     <!-- Header + Filter -->
     <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
         <div class="flex flex-wrap gap-3 items-end">
-            <form method="get" class="flex flex-wrap gap-3 flex-1">
-                <input name="search" value="@ViewBag.Search" placeholder="Cari task..." class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 w-56"/>
-                <select name="status" class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+            <form asp-action="Index" method="get" class="flex flex-wrap gap-3 flex-1" id="filterForm">
+                <input name="search" value="@ViewBag.Search" placeholder="Cari task..." class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 w-48"/>
+                
+                <select name="category" onchange="document.getElementById('filterForm').submit()" class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white">
+                    <option value="">Semua Kategori</option>
+                    @if(ViewBag.Category == "Development") { <option value="Development" selected>Development</option> } else { <option value="Development">Development</option> }
+                    @if(ViewBag.Category == "Testing") { <option value="Testing" selected>Testing (QE)</option> } else { <option value="Testing">Testing (QE)</option> }
+                </select>
+
+                <select name="status" onchange="document.getElementById('filterForm').submit()" class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white">
                     <option value="">Semua Status</option>
                     @foreach (var s in Enum.GetValues<TestCaseMS.Models.TaskStatus>()) {
-                        if (ViewBag.Status == s.ToString()) { <option value="@s" selected>@s</option> }
-                        else { <option value="@s">@s</option> }
+                        var statusName = s switch {
+                            TestCaseMS.Models.TaskStatus.Done => "Selesai",
+                            TestCaseMS.Models.TaskStatus.OnProgress => "On Progress",
+                            TestCaseMS.Models.TaskStatus.NeedsReview => "Perlu Review",
+                            TestCaseMS.Models.TaskStatus.Revision => "Revisi",
+                            _ => "To Do"
+                        };
+                        if (ViewBag.Status == s.ToString()) { <option value="@s" selected>@statusName</option> }
+                        else { <option value="@s">@statusName</option> }
                     }
                 </select>
-                <select name="priority" class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
-                    <option value="">Semua Priority</option>
-                    @foreach (var p in Enum.GetValues<TaskPriority>()) {
-                        if (ViewBag.Priority == p.ToString()) { <option value="@p" selected>@p</option> }
-                        else { <option value="@p">@p</option> }
-                    }
+
+                <select name="sort" onchange="document.getElementById('filterForm').submit()" class="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white">
+                    <option value="">Urutkan (Terbaru)</option>
+                    @if(ViewBag.Sort == "tanggal_lama") { <option value="tanggal_lama" selected>Terlama</option> } else { <option value="tanggal_lama">Terlama</option> }
+                    @if(ViewBag.Sort == "nama_asc") { <option value="nama_asc" selected>Nama (A-Z)</option> } else { <option value="nama_asc">Nama (A-Z)</option> }
+                    @if(ViewBag.Sort == "nama_desc") { <option value="nama_desc" selected>Nama (Z-A)</option> } else { <option value="nama_desc">Nama (Z-A)</option> }
                 </select>
-                <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700">Filter</button>
-                <a asp-action="Index" class="border px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Reset</a>
+
+                <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition">Filter</button>
+                <a asp-action="Index" class="border px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition border-gray-300">Reset</a>
             </form>
             @if (isAdmin) {
             <a asp-action="Create" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 whitespace-nowrap">+ Tambah Task</a>
@@ -40,7 +55,7 @@
             <thead class="bg-gray-50 border-b">
                 <tr>
                     <th class="px-4 py-3 text-left text-gray-600 font-semibold">Judul</th>
-                    <th class="px-4 py-3 text-left text-gray-600 font-semibold">Priority</th>
+
                     <th class="px-4 py-3 text-left text-gray-600 font-semibold">Status</th>
                     <th class="px-4 py-3 text-left text-gray-600 font-semibold">Deadline</th>
                     @if (isAdmin) { <th class="px-4 py-3 text-left text-gray-600 font-semibold">Ditugaskan</th> }
@@ -49,11 +64,7 @@
             </thead>
             <tbody class="divide-y">
                 @foreach (var t in Model) {
-                    var priorityClass = t.Priority switch {
-                        TaskPriority.High   => "bg-red-600 text-white",
-                        TaskPriority.Medium => "bg-amber-500 text-white",
-                        _                  => "bg-gray-500 text-white"
-                    };
+
                     var statusClass = t.Status switch {
                         TestCaseMS.Models.TaskStatus.Done        => "bg-green-600 text-white",
                         TestCaseMS.Models.TaskStatus.OnProgress  => "bg-blue-600 text-white",
@@ -67,7 +78,7 @@
                         <a asp-action="Details" asp-route-id="@t.Id" class="hover:text-blue-600">@t.Title</a>
                         @if (isOverdue) { <span class="ml-2 text-xs text-red-500 font-normal">Overdue</span> }
                     </td>
-                    <td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full @priorityClass">@t.Priority</span></td>
+
                     <td class="px-4 py-3">
                         <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full @statusClass">
                             @if (t.Status == TestCaseMS.Models.TaskStatus.Done) {

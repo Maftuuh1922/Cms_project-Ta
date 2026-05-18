@@ -22,7 +22,7 @@ public class TasksController : Controller
         _notif = notif;
     }
 
-    public async Task<IActionResult> Index(string? status, string? priority, string? search)
+    public async Task<IActionResult> Index(string? status, string? priority, string? search, string? category, string? sort)
     {
         var userId = _userManager.GetUserId(User)!;
         var isAdmin = User.IsInRole("Admin");
@@ -39,16 +39,30 @@ public class TasksController : Controller
 
         if (!string.IsNullOrEmpty(priority) && Enum.TryParse<TaskPriority>(priority, out var p))
             query = query.Where(t => t.Priority == p);
+            
+        if (!string.IsNullOrEmpty(category))
+            query = query.Where(t => t.Category == category);
 
         if (!string.IsNullOrEmpty(search))
             query = query.Where(t => t.Title.Contains(search) || (t.Description != null && t.Description.Contains(search)));
 
         ViewBag.Status = status;
         ViewBag.Priority = priority;
+        ViewBag.Category = category;
         ViewBag.Search = search;
+        ViewBag.Sort = sort;
         ViewBag.Interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
 
-        return View(await query.OrderByDescending(t => t.CreatedAt).ToListAsync());
+        if (sort == "nama_asc")
+            query = query.OrderBy(t => t.Title);
+        else if (sort == "nama_desc")
+            query = query.OrderByDescending(t => t.Title);
+        else if (sort == "tanggal_lama")
+            query = query.OrderBy(t => t.CreatedAt);
+        else
+            query = query.OrderByDescending(t => t.CreatedAt);
+
+        return View(await query.ToListAsync());
     }
 
     public async Task<IActionResult> Details(int id)
@@ -73,6 +87,7 @@ public class TasksController : Controller
     public async Task<IActionResult> Create()
     {
         ViewBag.Interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
+        ViewBag.Documents = await _db.Documents.OrderBy(d => d.FolderName).ThenBy(d => d.Title).ToListAsync();
         return View();
     }
 
@@ -83,7 +98,8 @@ public class TasksController : Controller
         model.CreatedById = _userManager.GetUserId(User)!;
         model.CreatedAt = DateTime.UtcNow;
         model.Status = Models.TaskStatus.Todo;          // always start as Todo
-        if (string.IsNullOrEmpty(model.AssignedToId)) model.AssignedToId = null;
+        
+        string assignedToId = model.AssignedToId; // Simpan nilai asli
 
         ModelState.Remove(nameof(model.CreatedById));
         ModelState.Remove(nameof(model.AssignedToId));
@@ -92,18 +108,64 @@ public class TasksController : Controller
         if (!ModelState.IsValid)
         {
             ViewBag.Interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
+            ViewBag.Documents = await _db.Documents.OrderBy(d => d.FolderName).ThenBy(d => d.Title).ToListAsync();
             return View(model);
         }
-        _db.Tasks.Add(model);
-        await _db.SaveChangesAsync();
 
-        if (model.AssignedToId != null)
-            await _notif.CreateAsync(
-                model.AssignedToId,
-                $"Kamu mendapat tugas baru: \"{model.Title}\" — Deadline: {model.Deadline:dd MMMM yyyy, HH:mm}",
-                $"/Tasks/Details/{model.Id}");
+        if (assignedToId == "ALL")
+        {
+            var interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
+            var tasksToCreate = new List<InternTask>();
+            foreach (var intern in interns)
+            {
+                var newTask = new InternTask
+                {
+                    Title = model.Title,
+                    Description = model.Description,
+                    Category = model.Category,
+                    TechnicalInstructions = model.TechnicalInstructions,
+                    Priority = model.Priority,
+                    Deadline = model.Deadline,
+                    EstimatedDuration = model.EstimatedDuration,
+                    ReferenceLink = model.ReferenceLink,
+                    GitHubUrl = model.GitHubUrl,
+                    CreatedById = model.CreatedById,
+                    CreatedAt = model.CreatedAt,
+                    Status = model.Status,
+                    AssignedToId = intern.Id
+                };
+                tasksToCreate.Add(newTask);
+            }
 
-        return RedirectToAction(nameof(Details), new { id = model.Id });
+            _db.Tasks.AddRange(tasksToCreate);
+            await _db.SaveChangesAsync();
+
+            foreach (var task in tasksToCreate)
+            {
+                await _notif.CreateAsync(
+                    task.AssignedToId,
+                    $"Kamu mendapat tugas baru: \"{task.Title}\" — Deadline: {task.Deadline:dd MMMM yyyy, HH:mm}",
+                    $"/Tasks/Details/{task.Id}");
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+        else
+        {
+            if (string.IsNullOrEmpty(assignedToId)) model.AssignedToId = null;
+            else model.AssignedToId = assignedToId;
+            
+            _db.Tasks.Add(model);
+            await _db.SaveChangesAsync();
+
+            if (model.AssignedToId != null)
+                await _notif.CreateAsync(
+                    model.AssignedToId,
+                    $"Kamu mendapat tugas baru: \"{model.Title}\" — Deadline: {model.Deadline:dd MMMM yyyy, HH:mm}",
+                    $"/Tasks/Details/{model.Id}");
+
+            return RedirectToAction(nameof(Details), new { id = model.Id });
+        }
     }
 
     [Authorize(Roles = "Admin")]
@@ -112,6 +174,7 @@ public class TasksController : Controller
         var task = await _db.Tasks.FindAsync(id);
         if (task == null) return NotFound();
         ViewBag.Interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
+        ViewBag.Documents = await _db.Documents.OrderBy(d => d.FolderName).ThenBy(d => d.Title).ToListAsync();
         return View(task);
     }
 
@@ -127,6 +190,7 @@ public class TasksController : Controller
         if (!ModelState.IsValid)
         {
             ViewBag.Interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
+            ViewBag.Documents = await _db.Documents.OrderBy(d => d.FolderName).ThenBy(d => d.Title).ToListAsync();
             return View(model);
         }
 

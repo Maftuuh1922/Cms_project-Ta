@@ -1,0 +1,192 @@
+@model TestCaseMS.ViewModels.DashboardSummaryViewModel
+
+@{
+    ViewData["Title"] = "Dashboard Rekap Pemagang";
+}
+
+<div class="mb-8">
+    <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Dashboard Rekap</h1>
+    <p class="text-sm text-slate-500 font-medium mt-1">Ringkasan aktivitas dan progress semua pemagang.</p>
+</div>
+
+<!-- Summary Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <!-- Total Pemagang -->
+    <div class="group bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default">
+        <div class="flex items-center justify-between mb-4">
+            <div class="bg-gradient-to-br from-blue-50 to-blue-100 text-blue-600 rounded-xl p-3 ring-1 ring-blue-500/10 group-hover:scale-110 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </div>
+        </div>
+        <p class="text-3xl font-extrabold text-slate-800 tracking-tight">@Model.TotalInterns</p>
+        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Total Pemagang</p>
+    </div>
+    
+    <!-- Average Progress -->
+    <div class="group bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default">
+        <div class="flex items-center justify-between mb-4">
+            <div class="bg-gradient-to-br from-emerald-50 to-emerald-100 text-emerald-600 rounded-xl p-3 ring-1 ring-emerald-500/10 group-hover:scale-110 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+            </div>
+        </div>
+        <p class="text-3xl font-extrabold text-slate-800 tracking-tight">@Model.AverageProgress.ToString("0.0")%</p>
+        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Rata-rata Progress</p>
+    </div>
+
+    <!-- Total task Selesai -->
+    <div class="group bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default">
+        <div class="flex items-center justify-between mb-4">
+            <div class="bg-gradient-to-br from-violet-50 to-violet-100 text-violet-600 rounded-xl p-3 ring-1 ring-violet-500/10 group-hover:scale-110 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+        </div>
+        <p class="text-3xl font-extrabold text-slate-800 tracking-tight">@Model.TotalCompletedTasks</p>
+        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1">Total Task Selesai</p>
+    </div>
+
+    <!-- Unread Reports -->
+    <div class="group bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default relative overflow-hidden">
+        @if (Model.UnreadReports > 0)
+        {
+             <div class="absolute -right-4 -top-4 w-16 h-16 bg-red-100 rounded-full mix-blend-multiply opacity-50 animate-pulse"></div>
+        }
+        <div class="flex items-center justify-between mb-4 relative z-10">
+            <div class="bg-gradient-to-br from-red-50 to-red-100 text-red-600 rounded-xl p-3 ring-1 ring-red-500/10 group-hover:scale-110 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </div>
+            @if (Model.UnreadReports > 0)
+            {
+                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-500 text-white text-xs font-bold shadow-md shadow-red-200">@Model.UnreadReports</span>
+            }
+        </div>
+        <p class="text-3xl font-extrabold text-slate-800 tracking-tight relative z-10">@Model.UnreadReports</p>
+        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-1 relative z-10">Laporan Belum Dibaca</p>
+    </div>
+</div>
+
+<!-- Table Section -->
+<div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden mb-8">
+    <div class="p-6 border-b border-slate-100 flex flex-wrap justify-between items-center gap-4 bg-slate-50/50">
+        <h2 class="text-base font-bold text-slate-800 tracking-wide">Daftar Pemagang</h2>
+        <form method="get" class="flex items-center gap-2 w-full sm:w-auto">
+            <input type="hidden" name="sortOrder" value="@ViewBag.CurrentSort" />
+            <div class="relative flex-1 sm:w-64">
+                <input type="text" name="searchString" value="@ViewBag.SearchString" placeholder="Cari pemagang..." class="w-full pl-10 pr-4 py-2 bg-white border-slate-200 rounded-xl text-sm font-medium focus:ring-blue-500 focus:border-blue-500 shadow-sm transition-shadow" />
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </div>
+            </div>
+            <button type="submit" class="bg-blue-600 text-white px-5 py-2 rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm hover:shadow transition-all shrink-0">Cari</button>
+            @if (!string.IsNullOrEmpty(ViewBag.SearchString))
+            {
+                <a asp-action="Index" class="inline-flex text-[13px] font-semibold text-slate-500 hover:text-slate-700 hover:bg-slate-200 px-3 py-2 rounded-xl transition-colors shrink-0 bg-slate-100 border border-slate-200">Reset</a>
+            }
+        </form>
+    </div>
+    
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse whitespace-nowrap">
+            <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-bold">
+                    <th class="p-4 px-6">
+                        <a asp-action="Index" asp-route-sortOrder="@ViewBag.NameSortParm" asp-route-searchString="@ViewBag.SearchString" class="hover:text-blue-600 flex items-center group transition-colors">
+                            Nama Pemagang
+                            @if (ViewBag.CurrentSort == "name_desc") { <svg class="w-3.5 h-3.5 ml-1 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg> }
+                            else if (string.IsNullOrEmpty(ViewBag.CurrentSort)) { <svg class="w-3.5 h-3.5 ml-1 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg> }
+                            else { <svg class="w-3.5 h-3.5 ml-1 text-slate-300 group-hover:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg> }
+                        </a>
+                    </th>
+                    <th class="p-4">
+                        <a asp-action="Index" asp-route-sortOrder="@ViewBag.ProgressSortParm" asp-route-searchString="@ViewBag.SearchString" class="hover:text-blue-600 flex items-center group transition-colors">
+                            Progress
+                            @if (ViewBag.CurrentSort == "Progress") { <svg class="w-3.5 h-3.5 ml-1 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg> }
+                            else if (ViewBag.CurrentSort == "progress_desc") { <svg class="w-3.5 h-3.5 ml-1 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg> }
+                            else { <svg class="w-3.5 h-3.5 ml-1 text-slate-300 group-hover:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg> }
+                        </a>
+                    </th>
+                    <th class="p-4">Task Selesai / Total</th>
+                    <th class="p-4 text-center">Laporan Belum Dibaca</th>
+                    <th class="p-4 text-center">Status</th>
+                    <th class="p-4 px-6">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @foreach (var item in Model.Interns)
+                {
+                    <tr class="hover:bg-slate-50 border-b border-transparent transition-colors group cursor-pointer" onclick="window.location.href='@Url.Action("Details", "Users", new {id = item.InternId})'">
+                        <td class="p-4 px-6">
+                            <div class="flex items-center gap-3.5">
+                                @if (!string.IsNullOrEmpty(item.PhotoUrl))
+                                {
+                                    <img class="h-9 w-9 rounded-full object-cover shadow-sm ring-2 ring-white" src="@item.PhotoUrl" alt="" />
+                                }
+                                else
+                                {
+                                    <div class="h-9 w-9 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-blue-700 font-extrabold shadow-sm ring-2 ring-white">
+                                        @item.InternName[0]
+                                    </div>
+                                }
+                                <a asp-controller="Users" asp-action="Details" asp-route-id="@item.InternId" class="font-bold text-[14px] text-slate-800 group-hover:text-blue-600 transition-colors">
+                                    @item.InternName
+                                </a>
+                            </div>
+                        </td>
+                        <td class="p-4">
+                            <div class="flex items-center gap-3 w-48">
+                                <span class="text-xs font-bold text-slate-700 w-9">@item.ProgressPercentage.ToString("0")%</span>
+                                <div class="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden shadow-inner">
+                                    <div class="bg-blue-500 h-full rounded-full transition-all" style="width: @item.ProgressPercentage%"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="p-4">
+                            <div class="flex items-center gap-1.5 text-sm">
+                                <span class="font-bold text-slate-800">@item.CompletedTasks</span> 
+                                <span class="text-slate-400 font-medium">/ @item.TotalTasks</span>
+                            </div>
+                        </td>
+                        <td class="p-4 text-center">
+                            @if (item.UnreadReports > 0)
+                            {
+                                <a asp-controller="ReportSubmission" asp-action="AllReports" asp-route-internId="@item.InternId" class="inline-flex items-center justify-center px-2.5 py-1 text-xs font-extrabold text-red-600 bg-red-50 border border-red-100 rounded-lg hover:bg-red-600 hover:text-white transition-colors shadow-sm" onclick="event.stopPropagation();">
+                                    @item.UnreadReports
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="text-slate-300 font-medium">-</span>
+                            }
+                        </td>
+                        <td class="p-4 text-center">
+                            @if (item.IsActive)
+                            {
+                                <span class="px-2.5 py-1 inline-flex text-[11px] font-bold rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 uppercase tracking-wide">Aktif</span>
+                            }
+                            else
+                            {
+                                <span class="px-2.5 py-1 inline-flex text-[11px] font-bold rounded-lg bg-slate-100 text-slate-500 border border-slate-200 uppercase tracking-wide">Nonaktif</span>
+                            }
+                        </td>
+                        <td class="p-4 px-6">
+                            <a asp-controller="Users" asp-action="Details" asp-route-id="@item.InternId" class="text-blue-600 hover:text-blue-800 text-[13px] font-bold px-3 py-1.5 rounded-lg hover:bg-blue-50 transition-colors">Detail</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Interns.Any())
+                {
+                    <tr>
+                        <td colspan="6" class="p-12 text-center">
+                            <div class="flex flex-col items-center justify-center">
+                                <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4 ring-8 ring-slate-50/50">
+                                    <svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                                </div>
+                                <p class="text-sm font-bold text-slate-700">Tidak ada pemagang</p>
+                                <p class="text-xs text-slate-500 font-medium mt-1">Belum ada data pemagang yang dapat ditampilkan.</p>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

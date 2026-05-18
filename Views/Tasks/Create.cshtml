@@ -19,10 +19,10 @@
 
     <div asp-validation-summary="ModelOnly" class="bg-red-50 border border-red-200 text-red-600 rounded-2xl px-4 py-3 text-sm mb-5 hidden [&:not(:empty)]:block"></div>
 
-    <form asp-action="Create" method="post" id="createForm" class="space-y-0">
+    <form asp-action="Create" method="post" id="createForm" class="space-y-6">
 
         <!-- Card 1: Judul + Kategori -->
-        <div class="bg-white rounded-t-2xl border border-slate-200/80 shadow-sm p-6 border-b-0">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
             <!-- Judul Tugas -->
             <div class="mb-6">
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
@@ -42,40 +42,28 @@
                     Kategori Tugas <span class="text-red-500">*</span>
                 </label>
                 <input type="hidden" asp-for="Category" id="categoryInput" />
-                <div class="grid grid-cols-3 gap-3" id="categoryCards">
+                <div class="grid grid-cols-2 gap-4" id="categoryCards">
                     <button type="button" onclick="selectCategory('Development')"
-                            class="category-card text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-all group"
+                            class="category-card text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-all group"
                             data-value="Development">
-                        <div class="text-2xl mb-2">💻</div>
+                        <div class="text-3xl mb-3">💻</div>
                         <div class="text-sm font-bold text-slate-800 group-hover:text-blue-700">Development</div>
-                        <div class="text-xs text-slate-400 mt-0.5 leading-tight">Coding, implementasi fitur, perbaikan bug</div>
+                        <div class="text-xs text-slate-400 mt-1 leading-relaxed">Coding, implementasi fitur, perbaikan bug</div>
                     </button>
                     <button type="button" onclick="selectCategory('Testing')"
-                            class="category-card text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-all group"
+                            class="category-card text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-all group"
                             data-value="Testing">
-                        <div class="text-2xl mb-2">🧪</div>
+                        <div class="text-3xl mb-3">🧪</div>
                         <div class="text-sm font-bold text-slate-800 group-hover:text-blue-700">Testing / QA</div>
-                        <div class="text-xs text-slate-400 mt-0.5 leading-tight">Test case, bug report, regression testing</div>
-                    </button>
-                    <button type="button" onclick="selectCategory('Dokumentasi')"
-                            class="category-card text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-all group"
-                            data-value="Dokumentasi">
-                        <div class="text-2xl mb-2">📄</div>
-                        <div class="text-sm font-bold text-slate-800 group-hover:text-blue-700">Dokumentasi</div>
-                        <div class="text-xs text-slate-400 mt-0.5 leading-tight">Menulis dokumentasi, SOP, laporan</div>
+                        <div class="text-xs text-slate-400 mt-1 leading-relaxed">Test case, bug report, regression testing</div>
                     </button>
                 </div>
                 <p id="categoryError" class="text-red-500 text-xs mt-2 hidden">Kategori wajib dipilih.</p>
             </div>
         </div>
 
-        <!-- Divider label -->
-        <div class="bg-slate-50/80 border-x border-slate-200/80 px-6 py-2.5">
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Detail Tugas</p>
-        </div>
-
         <!-- Card 2: Deskripsi + Instruksi Teknis -->
-        <div class="bg-white border border-slate-200/80 p-6 border-t-0 border-b-0">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
             <div class="mb-5">
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
                     Deskripsi Tugas <span class="text-red-500">*</span>
@@ -87,7 +75,7 @@
                 <span asp-validation-for="Description" class="text-red-500 text-xs mt-1 block"></span>
             </div>
 
-            <div>
+            <div id="technicalInstructionsContainer">
                 <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
                     Instruksi Teknis
                     <span class="ml-1 text-xs font-normal text-slate-400 normal-case tracking-normal">(opsional)</span>
@@ -100,38 +88,11 @@
             </div>
         </div>
 
-        <!-- Divider label -->
-        <div class="bg-slate-50/80 border-x border-slate-200/80 px-6 py-2.5">
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Konfigurasi</p>
-        </div>
-
         <!-- Card 3: Prioritas, Assignee, Deadline, Estimasi, Referensi -->
-        <div class="bg-white rounded-b-2xl border border-slate-200/80 shadow-sm p-6 border-t-0 space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
 
-            <!-- Prioritas -->
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-3">
-                    Prioritas <span class="text-red-500">*</span>
-                </label>
-                <input type="hidden" asp-for="Priority" id="priorityInput" value="Medium" />
-                <div class="flex gap-3" id="priorityButtons">
-                    <button type="button" onclick="selectPriority('Low')"
-                            class="priority-btn flex-1 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all border-slate-200 text-slate-600 hover:border-green-400 hover:text-green-600 hover:bg-green-50"
-                            data-value="Low">
-                        🟢 Low
-                    </button>
-                    <button type="button" onclick="selectPriority('Medium')"
-                            class="priority-btn flex-1 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all border-amber-400 bg-amber-50 text-amber-700"
-                            data-value="Medium">
-                        🟡 Medium
-                    </button>
-                    <button type="button" onclick="selectPriority('High')"
-                            class="priority-btn flex-1 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all border-slate-200 text-slate-600 hover:border-red-400 hover:text-red-600 hover:bg-red-50"
-                            data-value="High">
-                        🔴 High
-                    </button>
-                </div>
-            </div>
+            <!-- Prioritas (Hidden) -->
+            <input type="hidden" asp-for="Priority" id="priorityInput" value="Medium" />
 
             <!-- Ditugaskan ke + Deadline (2 cols) -->
             <div class="grid grid-cols-2 gap-4">
@@ -143,6 +104,7 @@
                             class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white"
                             required>
                         <option value="">-- Pilih Intern --</option>
+                        <option value="ALL">-- Semua Intern --</option>
                         @foreach (var u in (ViewBag.Interns as IEnumerable<TestCaseMS.Models.ApplicationUser> ?? Enumerable.Empty<TestCaseMS.Models.ApplicationUser>())) {
                         <option value="@u.Id">@u.FullName</option>
                         }
@@ -163,7 +125,7 @@
 
             <!-- Estimasi Durasi + Referensi (2 cols) -->
             <div class="grid grid-cols-2 gap-4">
-                <div>
+                <div id="estimatedDurationContainer">
                     <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
                         Estimasi Durasi
                         <span class="ml-1 text-xs font-normal text-slate-400 normal-case tracking-normal">(opsional)</span>
@@ -183,13 +145,38 @@
                     <input type="hidden" asp-for="EstimatedDuration" id="estimatedDurationHidden" />
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                    <label id="referenceLinkLabel" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">
                         Referensi / Link
-                        <span class="ml-1 text-xs font-normal text-slate-400 normal-case tracking-normal">(opsional)</span>
+                        <span class="ml-1 text-xs font-normal text-slate-400 normal-case tracking-normal" id="referenceLinkOptionalText">(opsional)</span>
                     </label>
-                    <input asp-for="ReferenceLink" type="url"
-                           class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-300 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"
-                           placeholder="https://gitlab.com/..." />
+                    <div class="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200/60">
+                        <select id="folderSelect" onchange="document.getElementById('refLink').value = this.value"
+                                class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all bg-white shadow-sm">
+                            <option value="">-- Cari file dari Pusat Data Hub --</option>
+                            @if (ViewBag.Documents != null) {
+                                var docs = (IEnumerable<TestCaseMS.Models.Document>)ViewBag.Documents;
+                                var groups = docs.GroupBy(d => string.IsNullOrEmpty(d.FolderName) ? "Folder Utama" : d.FolderName);
+                                foreach(var g in groups) {
+                                    <optgroup label="📂 @g.Key">
+                                        @foreach(var d in g) {
+                                            var icon = d.Type == "Folder" ? "📁" : d.Type == "Link" ? "🔗" : "📄";
+                                            var url = d.Type == "Folder" ? $"/Documents?folder={(string.IsNullOrEmpty(d.FolderName) ? d.Title : d.FolderName + "/" + d.Title)}" : (d.Type == "Link" ? d.LinkUrl : d.FilePath);
+                                            <option value="@url">@icon @d.Title</option>
+                                        }
+                                    </optgroup>
+                                }
+                            }
+                        </select>
+                        
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                            </div>
+                            <input asp-for="ReferenceLink" id="refLink" type="text"
+                                   class="w-full pl-9 border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all shadow-sm"
+                                   placeholder="Atau tempel link eksternal di sini (Google Sheets, dsb)..." />
+                        </div>
+                    </div>
                     <span asp-validation-for="ReferenceLink" class="text-red-500 text-xs mt-1 block"></span>
                 </div>
             </div>
@@ -240,30 +227,35 @@
             document.getElementById('categoryError').classList.add('hidden');
             
             const ghContainer = document.getElementById('githubInputContainer');
-            if (ghContainer) {
-                if (value === 'Development') ghContainer.classList.remove('hidden');
-                else ghContainer.classList.add('hidden');
+            const techContainer = document.getElementById('technicalInstructionsContainer');
+            const estContainer = document.getElementById('estimatedDurationContainer');
+            const refLabel = document.getElementById('referenceLinkLabel');
+            const refLinkOptText = document.getElementById('referenceLinkOptionalText');
+            
+            if (value === 'Testing') {
+                if (ghContainer) ghContainer.classList.add('hidden');
+                if (techContainer) techContainer.classList.add('hidden');
+                if (estContainer) estContainer.classList.add('hidden');
+                refLabel.childNodes[0].textContent = 'Dokumen Referensi / Lembar Kerja ';
+                refLinkOptText.textContent = '(Wajib untuk Testing)';
+                refLinkOptText.classList.remove('text-slate-400');
+                refLinkOptText.classList.add('text-red-500', 'font-medium');
+                document.getElementById('refLink').required = true;
+            } else {
+                if (ghContainer && value === 'Development') ghContainer.classList.remove('hidden');
+                else if (ghContainer) ghContainer.classList.add('hidden');
+                
+                if (techContainer) techContainer.classList.remove('hidden');
+                if (estContainer) estContainer.classList.remove('hidden');
+                refLabel.childNodes[0].textContent = 'Referensi / Link ';
+                refLinkOptText.textContent = '(opsional)';
+                refLinkOptText.classList.remove('text-red-500', 'font-medium');
+                refLinkOptText.classList.add('text-slate-400');
+                document.getElementById('refLink').required = false;
             }
         }
 
-        // Priority selection
-        function selectPriority(value) {
-            document.getElementById('priorityInput').value = value;
-            const styles = {
-                Low:    { border: 'border-green-500', bg: 'bg-green-50', text: 'text-green-700' },
-                Medium: { border: 'border-amber-400', bg: 'bg-amber-50',  text: 'text-amber-700' },
-                High:   { border: 'border-red-500',   bg: 'bg-red-50',   text: 'text-red-700'   }
-            };
-            document.querySelectorAll('.priority-btn').forEach(btn => {
-                const s = styles[btn.dataset.value];
-                const isActive = btn.dataset.value === value;
-                btn.className = btn.className
-                    .replace(/border-\S+/g, isActive ? s.border : 'border-slate-200')
-                    .replace(/bg-\S+/g, isActive ? s.bg : '')
-                    .replace(/text-\S+/g, isActive ? s.text : 'text-slate-600');
-                if (!isActive) btn.classList.remove('bg-green-50','bg-amber-50','bg-red-50');
-            });
-        }
+
 
         // Estimated duration hidden input
         function updateEstimatedDuration() {
@@ -295,8 +287,7 @@
             }
         });
 
-        // Init priority display
-        selectPriority('Medium');
+
     </script>
 }
 

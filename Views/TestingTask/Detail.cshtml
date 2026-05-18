@@ -1,0 +1,119 @@
+@model TestCaseMS.Models.TestingTask
+@{
+    ViewData["Title"] = "Detail Tugas Testing";
+}
+
+<div class="mb-6 flex justify-between items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800 dark:text-white">Detail Tugas Testing</h1>
+        <p class="text-sm text-slate-600 dark:text-slate-400">@Model.Title</p>
+    </div>
+    <a asp-action="Index" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        Kembali
+    </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 space-y-6">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+            <div class="flex items-start justify-between mb-6">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 mb-1">Informasi Tugas</h2>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800">
+                        @Model.SubModuleCode
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-y-4 gap-x-6 mb-6 text-sm">
+                <div>
+                    <p class="text-slate-400 font-bold uppercase text-[10px] tracking-wider mb-1">Diassign Ke</p>
+                    <p class="font-medium text-slate-800">@(Model.AssignedTo?.FullName ?? Model.AssignedTo?.UserName ?? "Semua Intern")</p>
+                </div>
+                <div>
+                    <p class="text-slate-400 font-bold uppercase text-[10px] tracking-wider mb-1">Deadline</p>
+                    <p class="font-medium text-slate-800">@Model.Deadline.ToString("dd MMMM yyyy HH:mm")</p>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <p class="text-slate-400 font-bold uppercase text-[10px] tracking-wider mb-2">Google Sheets Link</p>
+                <a href="@Model.GoogleSheetsUrl" target="_blank" class="inline-flex items-center gap-2 text-blue-600 hover:text-blue-800 font-medium break-all">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                    Buka Spreadsheet
+                </a>
+            </div>
+
+            <div>
+                <p class="text-slate-400 font-bold uppercase text-[10px] tracking-wider mb-2">Instruksi</p>
+                <div class="bg-slate-50 p-4 rounded-xl text-slate-700 text-sm whitespace-pre-wrap">
+                    @(string.IsNullOrEmpty(Model.Instructions) ? "Tidak ada instruksi khusus." : Model.Instructions)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="space-y-6">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-lg font-bold text-slate-800">Status Progress</h2>
+                <form asp-action="SyncNow" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Sync Sekarang">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    </button>
+                </form>
+            </div>
+
+            @if (Model.Progress != null)
+            {
+                <div class="mb-6">
+                    <div class="flex justify-between items-end mb-2">
+                        <span class="text-3xl font-black text-slate-800">@Model.Progress.ProgressPercent%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                        <div class="bg-green-500 h-3 rounded-full transition-all duration-1000" style="width: @(Model.Progress.ProgressPercent)%"></div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2 text-right">Last sync: @Model.Progress.LastSyncAt.ToString("HH:mm")</p>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
+                        <span class="text-sm font-medium text-slate-600">Total Test Case</span>
+                        <span class="font-bold text-slate-800">@Model.Progress.TotalTestCase</span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-green-50 rounded-xl">
+                        <span class="text-sm font-medium text-green-700">OK</span>
+                        <span class="font-bold text-green-700">@Model.Progress.OkCount</span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-red-50 rounded-xl">
+                        <span class="text-sm font-medium text-red-700">NOT OK</span>
+                        <span class="font-bold text-red-700">@Model.Progress.NotOkCount</span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-yellow-50 rounded-xl">
+                        <span class="text-sm font-medium text-yellow-700">Belum Ditest</span>
+                        <span class="font-bold text-yellow-700">@Model.Progress.BelumDitestCount</span>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(Model.Progress.LastErrorMessage))
+                {
+                    <div class="mt-4 p-3 bg-red-50 border border-red-200 text-red-600 text-xs rounded-xl">
+                        <strong>Error Sync:</strong> @Model.Progress.LastErrorMessage
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="text-center py-8">
+                    <div class="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <p class="text-sm text-slate-500 font-medium">Belum pernah di-sync.</p>
+                    <p class="text-xs text-slate-400 mt-1">Klik tombol refresh di atas untuk sync manual.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

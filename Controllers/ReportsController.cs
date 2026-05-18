@@ -32,6 +32,7 @@ public class ReportsController : Controller
 
     // ─── Index + filter state ─────────────────────────────────────
 
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Index(DateTime? startDate, DateTime? endDate, string? internId)
     {
         var isAdmin = User.IsInRole("Admin");
