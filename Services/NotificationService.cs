@@ -17,11 +17,11 @@ public class NotificationService
     {
         var tomorrow = DateTime.Today.AddDays(1);
 
-        var tasks = await _db.Tasks
+        var tasks = await _db.TestingTasks
             .Include(t => t.AssignedTo)
+            .Include(t => t.Progress)
             .Where(t => t.Deadline.Date == tomorrow
-                     && t.Status != Models.TaskStatus.Done
-                     && !t.ReminderSent
+                     && (t.Progress == null || t.Progress.ProgressPercent < 100)
                      && t.AssignedToId != null)
             .ToListAsync();
 
@@ -31,12 +31,11 @@ public class NotificationService
             {
                 UserId = task.AssignedToId!,
                 Message = $"Pengingat: Task \"{task.Title}\" jatuh tempo besok ({task.Deadline:dd MMM yyyy}).",
-                Link = $"/Tasks/Details/{task.Id}",
+                Link = $"/TestingDashboard",
                 IsRead = false,
                 CreatedAt = DateTime.UtcNow
             };
             _db.Notifications.Add(notification);
-            task.ReminderSent = true;
         }
 
         await _db.SaveChangesAsync();

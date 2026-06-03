@@ -36,8 +36,7 @@ builder.Services.AddHangfire(config => config
 builder.Services.AddHangfireServer();
 
 builder.Services.AddScoped<NotificationService>();
-builder.Services.AddScoped<ReportService>();
-builder.Services.AddScoped<SsrsReportService>();
+
 builder.Services.AddScoped<TestCaseMS.Services.GoogleSheetsService>();
 builder.Services.AddScoped<TestCaseMS.Services.GoogleDriveService>();
 builder.Services.AddScoped<TestCaseMS.Services.GoogleDocsParserService>();
@@ -83,6 +82,8 @@ app.MapRazorPages().WithStaticAssets();
 
 using (var scope = app.Services.CreateScope())
 {
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    db.Database.Migrate();
     await SeedData.InitializeAsync(scope.ServiceProvider);
 }
 

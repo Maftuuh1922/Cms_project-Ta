@@ -67,7 +67,7 @@ public class GoogleDriveService
             {
                 Scopes = new[]
                 {
-                    DriveService.Scope.DriveReadonly,
+                    DriveService.Scope.Drive, // Required to copy/convert files
                     DriveService.Scope.DriveMetadataReadonly
                 }
             }.FromPrivateKey(privateKey));
@@ -78,16 +78,12 @@ public class GoogleDriveService
             ApplicationName       = "InternHub QE"
         });
 
-        var request = service.Files.List();
-        request.Q          = $"'{folderId}' in parents and trashed = false";
-        request.Fields     = "files(id,name,mimeType,webViewLink,iconLink,size,modifiedTime)";
-        request.PageSize   = 100;
-        request.OrderBy    = "name";
+        var resultFiles = new List<Google.Apis.Drive.v3.Data.File>();
+        await FetchFilesRecursiveAsync(service, folderId, resultFiles);
 
-        var result = await request.ExecuteAsync();
         var files  = new List<DriveFileDto>();
 
-        foreach (var f in result.Files ?? new List<Google.Apis.Drive.v3.Data.File>())
+        foreach (var f in resultFiles)
         {
             files.Add(new DriveFileDto
             {
@@ -104,6 +100,188 @@ public class GoogleDriveService
         }
 
         return files;
+    }
+
+    private async Task FetchFilesRecursiveAsync(DriveService service, string currentFolderId, List<Google.Apis.Drive.v3.Data.File> resultFiles)
+    {
+        string pageToken = null;
+        do
+        {
+            var request = service.Files.List();
+            request.Q = $"'{currentFolderId}' in parents and trashed = false";
+            request.Fields = "nextPageToken, files(id,name,mimeType,webViewLink,iconLink,size,modifiedTime)";
+            request.PageSize = 100;
+            request.PageToken = pageToken;
+            request.SupportsAllDrives = true;
+            request.IncludeItemsFromAllDrives = true;
+
+            var result = await request.ExecuteAsync();
+            if (result.Files != null)
+            {
+                foreach (var f in result.Files)
+                {
+                    if (f.MimeType == "application/vnd.google-apps.folder")
+                    {
+                        // Rekursif ke dalam subfolder
+                        await FetchFilesRecursiveAsync(service, f.Id, resultFiles);
+                    }
+                    else
+                    {
+                        resultFiles.Add(f);
+                    }
+                }
+            }
+            pageToken = result.NextPageToken;
+        } while (pageToken != null);
+    }
+
+    /// <summary>
+    /// Converts an Excel file to Google Sheets format by copying it and returning the new file's WebUrl.
+    /// </summary>
+    public async Task<string> ConvertExcelToGoogleSheetsAsync(string fileId, string fileName, string parentFolderId)
+    {
+        var email = _config["GoogleSheets:ServiceAccountEmail"];
+        var privateKey = _config["GoogleSheets:PrivateKey"];
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(privateKey)) return null;
+
+        privateKey = privateKey.Replace("\\n", "\n");
+        var credential = new ServiceAccountCredential(
+            new ServiceAccountCredential.Initializer(email)
+            {
+                Scopes = new[] { DriveService.Scope.Drive }
+            }.FromPrivateKey(privateKey));
+
+        var service = new DriveService(new BaseClientService.Initializer
+        {
+            HttpClientInitializer = credential,
+            ApplicationName = "InternHub QE"
+        });
+
+        var newFile = new Google.Apis.Drive.v3.Data.File
+        {
+            Name = fileName.Replace(".xlsx", "").Replace(".xls", ""),
+            MimeType = "application/vnd.google-apps.spreadsheet",
+            Parents = new List<string> { parentFolderId }
+        };
+
+        var request = service.Files.Copy(newFile, fileId);
+        request.Fields = "id, name, mimeType, webViewLink";
+        var result = await request.ExecuteAsync();
+        
+        return result.WebViewLink ?? $"https://docs.google.com/spreadsheets/d/{result.Id}/edit";
+    }
+
+    /// <summary>
+    /// Uploads a local IFormFile directly to Google Drive as a Google Sheet, sets permissions to anyone-writer, and returns the URL.
+    /// </summary>
+    public async Task<string> UploadExcelAndConvertToSheetsAsync(Microsoft.AspNetCore.Http.IFormFile file, string parentFolderId)
+    {
+        var email = _config["GoogleSheets:ServiceAccountEmail"];
+        var privateKey = _config["GoogleSheets:PrivateKey"];
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(privateKey)) return null;
+
+        privateKey = privateKey.Replace("\\n", "\n");
+        var credential = new ServiceAccountCredential(
+            new ServiceAccountCredential.Initializer(email)
+            {
+                Scopes = new[] { DriveService.Scope.Drive }
+            }.FromPrivateKey(privateKey));
+
+        var service = new DriveService(new BaseClientService.Initializer
+        {
+            HttpClientInitializer = credential,
+            ApplicationName = "InternHub QE"
+        });
+
+        var fileMetadata = new Google.Apis.Drive.v3.Data.File()
+        {
+            Name = file.FileName.Replace(".xlsx", "").Replace(".xls", "").Replace(".csv", ""),
+            MimeType = "application/vnd.google-apps.spreadsheet",
+            Parents = new List<string> { parentFolderId }
+        };
+
+        Google.Apis.Drive.v3.Data.File resultFile = null;
+
+        using (var stream = file.OpenReadStream())
+        {
+            var request = service.Files.Create(fileMetadata, stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            request.Fields = "id, webViewLink";
+            request.SupportsAllDrives = true;
+            var uploadProgress = await request.UploadAsync();
+            if (uploadProgress.Status == Google.Apis.Upload.UploadStatus.Failed)
+            {
+                throw new Exception("Upload failed: " + uploadProgress.Exception.Message);
+            }
+            resultFile = request.ResponseBody;
+        }
+
+        // Set permission so anyone with the link can edit (so interns can check boxes)
+        var permission = new Google.Apis.Drive.v3.Data.Permission
+        {
+            Type = "anyone",
+            Role = "writer"
+        };
+        var permRequest = service.Permissions.Create(permission, resultFile.Id);
+        permRequest.SupportsAllDrives = true;
+        await permRequest.ExecuteAsync();
+
+        return resultFile.WebViewLink ?? $"https://docs.google.com/spreadsheets/d/{resultFile.Id}/edit";
+    }
+
+    /// <summary>
+    /// Uploads a generic file to Google Drive and returns the web view link.
+    /// </summary>
+    public async Task<string> UploadFileToDriveAsync(Microsoft.AspNetCore.Http.IFormFile file, string parentFolderId)
+    {
+        var email = _config["GoogleSheets:ServiceAccountEmail"];
+        var privateKey = _config["GoogleSheets:PrivateKey"];
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(privateKey)) return null;
+
+        privateKey = privateKey.Replace("\\n", "\n");
+        var credential = new ServiceAccountCredential(
+            new ServiceAccountCredential.Initializer(email)
+            {
+                Scopes = new[] { DriveService.Scope.Drive }
+            }.FromPrivateKey(privateKey));
+
+        var service = new DriveService(new BaseClientService.Initializer
+        {
+            HttpClientInitializer = credential,
+            ApplicationName = "InternHub QE"
+        });
+
+        var fileMetadata = new Google.Apis.Drive.v3.Data.File()
+        {
+            Name = file.FileName,
+            Parents = new List<string> { parentFolderId }
+        };
+
+        Google.Apis.Drive.v3.Data.File resultFile = null;
+
+        using (var stream = file.OpenReadStream())
+        {
+            var request = service.Files.Create(fileMetadata, stream, file.ContentType);
+            request.Fields = "id, webViewLink";
+            request.SupportsAllDrives = true;
+            var uploadProgress = await request.UploadAsync();
+            if (uploadProgress.Status == Google.Apis.Upload.UploadStatus.Failed)
+            {
+                throw new Exception("Upload failed: " + uploadProgress.Exception.Message);
+            }
+            resultFile = request.ResponseBody;
+        }
+
+        // Set permission so anyone with the link can view it
+        var permission = new Google.Apis.Drive.v3.Data.Permission
+        {
+            Type = "anyone",
+            Role = "reader"
+        };
+        var permRequest = service.Permissions.Create(permission, resultFile.Id);
+        permRequest.SupportsAllDrives = true;
+        await permRequest.ExecuteAsync();
+
+        return resultFile.WebViewLink;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────
@@ -128,6 +306,8 @@ public class GoogleDriveService
         "application/pdf"                                                                             => "PDF",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"                     => "Word",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"                          => "Excel",
+        "application/vnd.ms-excel"                                                                    => "Excel",
+        "text/csv"                                                                                    => "Excel",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation"                  => "PowerPoint",
         _ when mime.StartsWith("image/")                                                              => "Image",
         _ when mime.StartsWith("video/")                                                              => "Video",

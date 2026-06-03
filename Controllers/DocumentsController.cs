@@ -61,10 +61,10 @@ public class DocumentsController : Controller
         ViewBag.CurrentFolder = currentFolder;
         ViewBag.Search = search;
         ViewBag.Sort = sort;
-        
+
         // Count files
         ViewBag.TotalFiles = await _db.Documents.CountAsync(d => d.Type != "Folder");
-        
+
         if (isAdmin)
         {
             ViewBag.Interns = await _db.Users.Where(u => u.Role != "Admin").OrderBy(u => u.FullName).ToListAsync();
@@ -103,6 +103,7 @@ public class DocumentsController : Controller
             };
             _db.Documents.Add(doc);
             await _db.SaveChangesAsync();
+            TempData["ToastMessage"] = $"Folder '{Title}' berhasil dibuat";
             return RedirectToAction(nameof(Index), new { folder = FolderName });
         }
         else if (Type == "Link")
@@ -121,7 +122,7 @@ public class DocumentsController : Controller
             };
             _db.Documents.Add(doc);
             await _db.SaveChangesAsync();
-            TempData["ToastMessage"] = $"Folder '{Title}' berhasil dibuat";
+            TempData["ToastMessage"] = $"Tautan '{docTitle}' berhasil ditambahkan";
             return RedirectToAction(nameof(Index), new { folder = FolderName });
         }
         else if (Type == "File" || Type == "FolderUpload")
@@ -145,7 +146,7 @@ public class DocumentsController : Controller
 
                     using (var stream = new FileStream(filePath, FileMode.Create))
                         await file.CopyToAsync(stream);
-                    
+
                     var docTitle = Title;
                     if (files.Count > 1 || string.IsNullOrEmpty(Title))
                     {
@@ -211,7 +212,7 @@ public class DocumentsController : Controller
             if (doc.Type == "Folder")
             {
                 var folderPath = string.IsNullOrEmpty(doc.FolderName) ? doc.Title : $"{doc.FolderName}/{doc.Title}";
-                
+
                 // Get all descendants
                 var children = await _db.Documents
                     .Where(d => d.FolderName == folderPath || d.FolderName.StartsWith(folderPath + "/"))
@@ -259,14 +260,14 @@ public class DocumentsController : Controller
     {
         var doc = await _db.Documents.FindAsync(id);
         if (doc == null) return NotFound();
-        
+
         if (!doc.IsPublic) {
             doc.IsPublic = true;
         }
 
         var adminUserId = _userManager.GetUserId(User);
         var userIdsToNotify = new List<string>();
-        
+
         if (targetUserIds == "ALL")
         {
             var interns = await _db.Users.Where(u => u.Role != "Admin").Select(u => u.Id).ToListAsync();
@@ -277,9 +278,9 @@ public class DocumentsController : Controller
             userIdsToNotify.AddRange(targetUserIds.Split(','));
         }
 
-        var link = doc.Type == "Folder" ? $"/Documents?folder={Uri.EscapeDataString(string.IsNullOrEmpty(doc.FolderName) ? doc.Title : doc.FolderName + "/" + doc.Title)}" 
+        var link = doc.Type == "Folder" ? $"/Documents?folder={Uri.EscapeDataString(string.IsNullOrEmpty(doc.FolderName) ? doc.Title : doc.FolderName + "/" + doc.Title)}"
                  : (doc.Type == "Link" ? doc.LinkUrl : $"/Documents/Download/{doc.Id}");
-                 
+
         var msg = $"Data dibagikan: {doc.Title}";
 
         foreach (var uid in userIdsToNotify.Distinct())
@@ -294,7 +295,7 @@ public class DocumentsController : Controller
                 CreatedAt = DateTime.UtcNow
             });
         }
-        
+
         await _db.SaveChangesAsync();
         TempData["Success"] = $"Berhasil dibagikan ke {userIdsToNotify.Count} pengguna.";
         return RedirectToAction(nameof(Index), new { folder = doc.FolderName });

@@ -8,10 +8,22 @@
         <h1 class="text-2xl font-bold text-slate-800 dark:text-white">Detail Tugas Testing</h1>
         <p class="text-sm text-slate-600 dark:text-slate-400">@Model.Title</p>
     </div>
-    <a asp-action="Index" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all flex items-center gap-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-        Kembali
-    </a>
+    <div class="flex gap-2">
+        @if (Model.ReadyStatus == "Pending")
+        {
+            <form asp-action="Publish" method="post" class="inline">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all flex items-center gap-2" onclick="return confirm('Yakin ingin publish tugas ini ke intern?');">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                    Publish (Siap Dites)
+                </button>
+            </form>
+        }
+        <a asp-action="Index" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all flex items-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            Kembali
+        </a>
+    </div>
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -22,6 +34,9 @@
                     <h2 class="text-xl font-bold text-slate-800 mb-1">Informasi Tugas</h2>
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800">
                         @Model.SubModuleCode
+                    </span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold @(Model.ReadyStatus == "Pending" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800") ml-2">
+                        @(Model.ReadyStatus == "Pending" ? "DRAFT" : "PUBLISHED")
                     </span>
                 </div>
             </div>

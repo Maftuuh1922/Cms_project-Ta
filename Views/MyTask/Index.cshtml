@@ -1,9 +1,9 @@
 @model IEnumerable<TestCaseMS.Models.TestingTask>
 @{
     ViewData["Title"] = "Tugas Testing Saya";
-    
-    var activeTasks = Model.Where(m => m.Progress == null || m.Progress.ProgressPercent < 100);
-    var completedTasks = Model.Where(m => m.Progress != null && m.Progress.ProgressPercent == 100);
+
+        var activeTasks = Model.Where(m => m.Progress == null || m.Progress.ProgressPercent < 100);
+        var completedTasks = Model.Where(m => m.Progress != null && m.Progress.ProgressPercent >= 100);
 }
 
 <div class="mb-6">
@@ -17,7 +17,7 @@
             <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
             Sedang Dikerjakan / Baru
         </h2>
-        
+
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             @foreach (var item in activeTasks)
             {
@@ -25,15 +25,15 @@
                     <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
                         <svg class="w-16 h-16 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
                     </div>
-                    
+
                     <div class="relative z-10">
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 mb-3">
                             @item.SubModuleCode
                         </span>
-                        
+
                         <h3 class="font-bold text-slate-800 mb-1 leading-snug">@item.Title</h3>
                         <p class="text-xs text-slate-500 mb-4">Deadline: @item.Deadline.ToString("dd MMM yyyy")</p>
-                        
+
                         <div class="mb-5">
                             <div class="flex justify-between items-end mb-1">
                                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Progress</span>
@@ -43,7 +43,7 @@
                                 <div class="bg-blue-500 h-1.5 rounded-full" style="width: @(item.Progress?.ProgressPercent ?? 0)%"></div>
                             </div>
                         </div>
-                        
+
                         <a asp-action="Detail" asp-route-id="@item.Id" class="block w-full text-center bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 font-semibold py-2 rounded-xl text-sm transition-colors">
                             Lihat Detail & Kerjakan
                         </a>
@@ -66,7 +66,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-green-500"></span>
                 Selesai (100%)
             </h2>
-            
+
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 opacity-70 hover:opacity-100 transition-opacity">
                 @foreach (var item in completedTasks)
                 {
@@ -75,9 +75,9 @@
                             <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-800 mb-3">
                                 @item.SubModuleCode
                             </span>
-                            
+
                             <h3 class="font-bold text-slate-800 mb-1 leading-snug">@item.Title</h3>
-                            
+
                             <div class="mt-4 pt-4 border-t border-slate-50 flex items-center justify-between">
                                 <span class="text-xs font-bold text-green-600 flex items-center gap-1">
                                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>

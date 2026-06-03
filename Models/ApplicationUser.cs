@@ -11,9 +11,7 @@ namespace TestCaseMS.Models
         public bool IsActive { get; set; } = true;
 
         // Navigation
-        public ICollection<InternTask>? AssignedTasks { get; set; }
-        public ICollection<InternTask>? CreatedTasks { get; set; }
-        public ICollection<TaskComment>? Comments { get; set; }
+
         public ICollection<Document>? UploadedDocuments { get; set; }
         public ICollection<Announcement>? CreatedAnnouncements { get; set; }
         public ICollection<AnnouncementRead>? AnnouncementReads { get; set; }

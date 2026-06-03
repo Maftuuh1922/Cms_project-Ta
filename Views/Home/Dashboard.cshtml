@@ -1,34 +1,29 @@
 @{
     ViewData["Title"] = "Dashboard";
     var isAdmin = User.IsInRole("Admin");
-    var nearestDeadline = ViewBag.NearestDeadline as TestCaseMS.Models.InternTask;
+    var nearestDeadline = ViewBag.NearestDeadline as TestCaseMS.Models.TestingTask;
     var daysToDeadline = nearestDeadline != null ? (int?)(nearestDeadline.Deadline.Date - DateTime.Today).Days : null;
-
-    string StatusCss(TestCaseMS.Models.TaskStatus s) => s switch {
-        TestCaseMS.Models.TaskStatus.Done        => "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200",
-        TestCaseMS.Models.TaskStatus.OnProgress  => "bg-blue-100 text-blue-700 ring-1 ring-blue-200",
-        TestCaseMS.Models.TaskStatus.NeedsReview => "bg-violet-100 text-violet-700 ring-1 ring-violet-200",
-        TestCaseMS.Models.TaskStatus.Revision    => "bg-amber-100 text-amber-700 ring-1 ring-amber-200",
-        _                                        => "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
-    };
-    string StatusLabel(TestCaseMS.Models.TaskStatus s) => s switch {
-        TestCaseMS.Models.TaskStatus.Done        => "Selesai",
-        TestCaseMS.Models.TaskStatus.OnProgress  => "Dikerjakan",
-        TestCaseMS.Models.TaskStatus.NeedsReview => "Review",
-        TestCaseMS.Models.TaskStatus.Revision    => "Revisi",
-        _                                        => "Todo"
-    };
 
     int todoCount = (int)(ViewBag.TodoCount ?? 0);
     int onProgressCount = (int)(ViewBag.OnProgressCount ?? 0);
-    int needsReviewCount = (int)(ViewBag.NeedsReviewCount ?? 0);
     int doneCount = (int)(ViewBag.DoneCount ?? 0);
-    int revisionCount = (int)(ViewBag.RevisionCount ?? 0);
-    int totalTasks = todoCount + onProgressCount + needsReviewCount + doneCount + revisionCount;
+    int totalTasks = todoCount + onProgressCount + doneCount;
     int completionPct = totalTasks > 0 ? (int)Math.Round(doneCount * 100.0 / totalTasks) : 0;
 
     var greetHour = DateTime.Now.Hour;
     string greeting = greetHour < 12 ? "Selamat Pagi" : greetHour < 17 ? "Selamat Siang" : "Selamat Malam";
+
+    string GetStatusText(TestCaseMS.Models.TestingTask t) {
+        if (t.Progress == null || t.Progress.ProgressPercent == 0) return "Todo";
+        if (t.Progress.ProgressPercent >= 100) return "Selesai";
+        return "Dikerjakan";
+    }
+
+    string GetStatusCss(TestCaseMS.Models.TestingTask t) {
+        if (t.Progress == null || t.Progress.ProgressPercent == 0) return "bg-slate-100 text-slate-600 ring-1 ring-slate-200";
+        if (t.Progress.ProgressPercent >= 100) return "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200";
+        return "bg-blue-100 text-blue-700 ring-1 ring-blue-200";
+    }
 }
 
 @if (isAdmin) {
@@ -53,12 +48,6 @@
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
                 @totalTasks tugas total
             </span>
-            @if (needsReviewCount > 0) {
-            <span class="inline-flex items-center gap-1.5 bg-amber-400/20 text-amber-100 text-xs font-semibold px-3 py-1.5 rounded-lg">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                @needsReviewCount perlu review
-            </span>
-            }
             <span class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-sm text-white/90 text-xs font-medium px-3 py-1.5 rounded-lg">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 @doneCount selesai
@@ -78,31 +67,25 @@
             <p class="text-4xl font-extrabold text-slate-800 tracking-tight">@ViewBag.TotalInterns</p>
             <p class="text-sm text-slate-500 font-medium mt-1">Intern Aktif</p>
         </div>
+        <!-- Todo -->
+        <div class="group bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default">
+            <div class="flex items-center justify-between mb-4">
+                <div class="bg-gradient-to-br from-slate-50 to-slate-100 text-slate-600 rounded-xl p-3 ring-1 ring-slate-500/10 group-hover:scale-110 transition-transform">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                </div>
+            </div>
+            <p class="text-4xl font-extrabold text-slate-800 tracking-tight">@todoCount</p>
+            <p class="text-sm text-slate-500 font-medium mt-1">Todo</p>
+        </div>
         <!-- Sedang Dikerjakan -->
         <div class="group bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default">
             <div class="flex items-center justify-between mb-4">
-                <div class="bg-gradient-to-br from-amber-50 to-amber-100 text-amber-600 rounded-xl p-3 ring-1 ring-amber-500/10 group-hover:scale-110 transition-transform">
+                <div class="bg-gradient-to-br from-blue-50 to-blue-100 text-blue-600 rounded-xl p-3 ring-1 ring-blue-500/10 group-hover:scale-110 transition-transform">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 </div>
             </div>
             <p class="text-4xl font-extrabold text-slate-800 tracking-tight">@onProgressCount</p>
             <p class="text-sm text-slate-500 font-medium mt-1">Sedang Dikerjakan</p>
-        </div>
-        <!-- Menunggu Review -->
-        <div class="group bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default relative overflow-hidden">
-            @if (needsReviewCount > 0) {
-                 <div class="absolute -right-4 -top-4 w-16 h-16 bg-violet-100 rounded-full mix-blend-multiply opacity-50 animate-pulse"></div>
-            }
-            <div class="flex items-center justify-between mb-4 relative z-10">
-                <div class="bg-gradient-to-br from-violet-50 to-violet-100 text-violet-600 rounded-xl p-3 ring-1 ring-violet-500/10 group-hover:scale-110 transition-transform">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                </div>
-                @if (needsReviewCount > 0) {
-                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-violet-600 text-white text-xs font-bold shadow-md shadow-violet-200">@needsReviewCount</span>
-                }
-            </div>
-            <p class="text-4xl font-extrabold text-slate-800 tracking-tight relative z-10">@needsReviewCount</p>
-            <p class="text-sm text-slate-500 font-medium mt-1 relative z-10">Menunggu Review</p>
         </div>
         <!-- Selesai -->
         <div class="group bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-default">
@@ -117,16 +100,7 @@
     </div>
 
     <!-- Secondary stats -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm flex items-center gap-5 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-            <div class="bg-gradient-to-br from-slate-50 to-slate-100 ring-1 ring-slate-500/10 rounded-xl p-3.5 shadow-sm">
-                <svg class="w-6 h-6 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-            </div>
-            <div>
-                <p class="text-3xl font-extrabold text-slate-800 tracking-tight">@todoCount</p>
-                <p class="text-sm text-slate-500 font-medium">Todo</p>
-            </div>
-        </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm flex items-center gap-5 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
             <div class="bg-gradient-to-br from-indigo-50 to-indigo-100 ring-1 ring-indigo-500/10 rounded-xl p-3.5 shadow-sm">
                 <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
@@ -149,17 +123,13 @@
 
     <!-- Quick Actions -->
     <div class="flex flex-wrap gap-3">
-        <a asp-controller="Tasks" asp-action="Create" class="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 shadow shadow-blue-500/20 hover:shadow-md hover:shadow-blue-500/40 transition-all">
+        <a asp-controller="TestingTask" asp-action="Create" class="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 shadow shadow-blue-500/20 hover:shadow-md hover:shadow-blue-500/40 transition-all">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Tugas Baru
+            Tugas Testing Baru
         </a>
         <a asp-controller="Announcements" asp-action="Create" class="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-slate-700 text-sm font-semibold rounded-xl border border-slate-200/80 hover:bg-slate-50 hover:border-slate-300 shadow-sm hover:shadow transition-all">
             <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
             Buat Pengumuman
-        </a>
-        <a asp-controller="Reports" asp-action="Index" class="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-slate-700 text-sm font-semibold rounded-xl border border-slate-200/80 hover:bg-slate-50 hover:border-slate-300 shadow-sm hover:shadow transition-all">
-            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            Lihat Laporan
         </a>
     </div>
 
@@ -170,107 +140,15 @@
         <div class="flex rounded-full h-3.5 overflow-hidden bg-slate-100/80 shadow-inner">
             @if (doneCount > 0) { <div class="bg-emerald-400 hover:bg-emerald-500 transition-all cursor-crosshair" style="width:@(Math.Round(doneCount*100.0/totalTasks,1))%" title="Selesai (@doneCount)"></div> }
             @if (onProgressCount > 0) { <div class="bg-blue-400 hover:bg-blue-500 transition-all cursor-crosshair" style="width:@(Math.Round(onProgressCount*100.0/totalTasks,1))%" title="Dikerjakan (@onProgressCount)"></div> }
-            @if (needsReviewCount > 0) { <div class="bg-violet-400 hover:bg-violet-500 transition-all cursor-crosshair" style="width:@(Math.Round(needsReviewCount*100.0/totalTasks,1))%" title="Review (@needsReviewCount)"></div> }
-            @if (revisionCount > 0) { <div class="bg-amber-400 hover:bg-amber-500 transition-all cursor-crosshair" style="width:@(Math.Round(revisionCount*100.0/totalTasks,1))%" title="Revisi (@revisionCount)"></div> }
             @if (todoCount > 0) { <div class="bg-slate-300 hover:bg-slate-400 transition-all cursor-crosshair" style="width:@(Math.Round(todoCount*100.0/totalTasks,1))%" title="Todo (@todoCount)"></div> }
         </div>
         <div class="flex flex-wrap gap-x-6 gap-y-2 mt-4">
             <span class="flex items-center gap-2 text-xs text-slate-600 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block shadow-sm"></span>Selesai (@doneCount)</span>
             <span class="flex items-center gap-2 text-xs text-slate-600 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-blue-400 inline-block shadow-sm"></span>Dikerjakan (@onProgressCount)</span>
-            <span class="flex items-center gap-2 text-xs text-slate-600 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-violet-400 inline-block shadow-sm"></span>Review (@needsReviewCount)</span>
-            <span class="flex items-center gap-2 text-xs text-slate-600 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block shadow-sm"></span>Revisi (@revisionCount)</span>
             <span class="flex items-center gap-2 text-xs text-slate-600 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block shadow-sm"></span>Todo (@todoCount)</span>
         </div>
     </div>
     }
-
-    <!-- Bottom row: Review + Deadlines -->
-    <div class="grid lg:grid-cols-2 gap-8">
-        <!-- Tasks needing review -->
-        <div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-300">
-            <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                <div class="flex items-center gap-3">
-                    <div class="relative flex h-3 w-3">
-                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75"></span>
-                      <span class="relative inline-flex rounded-full h-3 w-3 bg-violet-500"></span>
-                    </div>
-                    <h3 class="font-bold text-slate-800 text-sm tracking-wide">Menunggu Review</h3>
-                    @if (needsReviewCount > 0) {
-                    <span class="bg-violet-100 text-violet-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ring-1 ring-violet-200/50">@needsReviewCount</span>
-                    }
-                </div>
-                <a asp-controller="Tasks" asp-action="Index" asp-route-status="NeedsReview" class="text-xs text-blue-600 hover:text-blue-800 font-semibold hover:underline flex items-center gap-1">Lihat semua <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg></a>
-            </div>
-            <div class="divide-y divide-slate-100/80">
-                @{var reviewTasks = ViewBag.TasksNeedingReview as IEnumerable<TestCaseMS.Models.InternTask> ?? Enumerable.Empty<TestCaseMS.Models.InternTask>();}
-                @foreach (var t in reviewTasks) {
-                <div class="px-6 py-4 flex items-center justify-between hover:bg-slate-50/80 transition-colors group cursor-pointer" onclick="window.location.href='@Url.Action("Details", "Tasks", new {id = t.Id})'">
-                    <div class="min-w-0 flex-1 pr-4">
-                        <a asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id" class="text-sm font-semibold text-slate-800 group-hover:text-blue-600 truncate block transition-colors">@t.Title</a>
-                        <div class="flex items-center gap-2 mt-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
-                            <div class="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[9px] font-bold uppercase">
-                                @((t.AssignedTo?.FullName ?? t.AssignedTo?.UserName ?? "?").Substring(0,1))
-                            </div>
-                            <p class="text-xs text-slate-500 font-medium">@(t.AssignedTo?.FullName ?? "-") <span class="mx-1 text-slate-300">•</span> @t.CreatedAt.ToString("dd MMM")</p>
-                        </div>
-                    </div>
-                    <a asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id" class="shrink-0 text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200 px-4 py-2 rounded-xl hover:bg-violet-600 hover:text-white hover:border-violet-600 transition-all shadow-sm">Review</a>
-                </div>
-                }
-                @if (!reviewTasks.Any()) {
-                <div class="px-6 py-12 text-center">
-                    <div class="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4 ring-8 ring-emerald-50/50">
-                        <svg class="w-8 h-8 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    </div>
-                    <p class="text-sm text-slate-700 font-bold">Semua sudah direview!</p>
-                    <p class="text-xs text-slate-400 font-medium mt-1">Tidak ada tugas yang menunggu</p>
-                </div>
-                }
-            </div>
-        </div>
-
-        <!-- Upcoming deadlines -->
-        <div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-300">
-            <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                <div class="flex items-center gap-3">
-                    <div class="w-3 h-3 rounded-full bg-red-500 shadow-sm shadow-red-200"></div>
-                    <h3 class="font-bold text-slate-800 text-sm tracking-wide">Deadline Mendekati</h3>
-                </div>
-                <a asp-controller="Tasks" asp-action="Index" class="text-xs text-blue-600 hover:text-blue-800 font-semibold hover:underline flex items-center gap-1">Semua tugas <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg></a>
-            </div>
-            <div class="divide-y divide-slate-100/80">
-                @foreach (var t in (ViewBag.UpcomingDeadlines as IEnumerable<TestCaseMS.Models.InternTask> ?? Enumerable.Empty<TestCaseMS.Models.InternTask>())) {
-                var dLeft = (t.Deadline.Date - DateTime.Today).Days;
-                <div class="px-6 py-4 flex items-center justify-between hover:bg-slate-50/80 transition-colors group cursor-pointer" onclick="window.location.href='@Url.Action("Details", "Tasks", new {id = t.Id})'">
-                    <div class="min-w-0 flex-1 pr-4">
-                        <a asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id" class="text-sm font-semibold text-slate-800 group-hover:text-blue-600 truncate block transition-colors">@t.Title</a>
-                        <div class="flex items-center gap-2 mt-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
-                            <div class="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[9px] font-bold uppercase">
-                                @((t.AssignedTo?.FullName ?? t.AssignedTo?.UserName ?? "?").Substring(0,1))
-                            </div>
-                            <p class="text-xs text-slate-500 font-medium">@(t.AssignedTo?.FullName ?? "-")</p>
-                        </div>
-                    </div>
-                    <div class="shrink-0 text-right">
-                        <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm @(dLeft <= 1 ? "bg-red-50 text-red-600 ring-1 ring-red-200" : dLeft <= 3 ? "bg-amber-50 text-amber-600 ring-1 ring-amber-200" : "bg-slate-50 text-slate-600 ring-1 ring-slate-200")">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                            @(dLeft == 0 ? "Hari ini" : dLeft + "h lagi")
-                        </span>
-                    </div>
-                </div>
-                }
-                @if (!(ViewBag.UpcomingDeadlines as IEnumerable<TestCaseMS.Models.InternTask> ?? Enumerable.Empty<TestCaseMS.Models.InternTask>()).Any()) {
-                <div class="px-6 py-12 text-center">
-                    <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 ring-8 ring-blue-50/50">
-                        <svg class="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                    </div>
-                    <p class="text-sm text-slate-700 font-bold">Semua aman!</p>
-                    <p class="text-xs text-slate-400 font-medium mt-1">Tidak ada deadline dalam waktu dekat</p>
-                </div>
-                }
-            </div>
-        </div>
-    </div>
 </div>
 
 } else {
@@ -302,7 +180,7 @@
     </div>
 
     <!-- Stats -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="group bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-200">
             <div class="flex items-center justify-between mb-3">
                 <div class="bg-slate-50 text-slate-500 rounded-xl p-2.5 group-hover:bg-slate-100 transition-colors">
@@ -320,15 +198,6 @@
             </div>
             <p class="text-3xl font-extrabold text-slate-800">@onProgressCount</p>
             <p class="text-xs text-slate-500 font-medium mt-1">Dikerjakan</p>
-        </div>
-        <div class="group bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-amber-200 transition-all duration-200">
-            <div class="flex items-center justify-between mb-3">
-                <div class="bg-amber-50 text-amber-600 rounded-xl p-2.5 group-hover:bg-amber-100 transition-colors">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                </div>
-            </div>
-            <p class="text-3xl font-extrabold text-slate-800">@revisionCount</p>
-            <p class="text-xs text-slate-500 font-medium mt-1">Perlu Revisi</p>
         </div>
         <div class="group bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all duration-200">
             <div class="flex items-center justify-between mb-3">
@@ -351,7 +220,7 @@
                 </div>
                 <div class="flex-1 min-w-0">
                     <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Deadline Terdekat</p>
-                    <a asp-controller="Tasks" asp-action="Details" asp-route-id="@nearestDeadline.Id" class="text-sm font-semibold text-slate-800 hover:text-blue-600 truncate block transition-colors">@nearestDeadline.Title</a>
+                    <a asp-controller="TestingTask" asp-action="Details" asp-route-id="@nearestDeadline.Id" class="text-sm font-semibold text-slate-800 hover:text-blue-600 truncate block transition-colors">@nearestDeadline.Title</a>
                     <div class="flex items-center gap-2 mt-2">
                         <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg @(daysToDeadline <= 2 ? "bg-red-50 text-red-600" : daysToDeadline <= 5 ? "bg-amber-50 text-amber-600" : "bg-blue-50 text-blue-600")">
                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -402,16 +271,16 @@
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="font-semibold text-slate-700 text-sm">Tugas Terbaru</h3>
-                <a asp-controller="Tasks" asp-action="Index" class="text-xs text-blue-600 hover:text-blue-800 font-medium hover:underline">Lihat semua &rarr;</a>
+                <a asp-controller="TestingTask" asp-action="Index" class="text-xs text-blue-600 hover:text-blue-800 font-medium hover:underline">Lihat semua &rarr;</a>
             </div>
             <div class="divide-y divide-slate-50">
-                @foreach (var t in (ViewBag.RecentTasks as IEnumerable<TestCaseMS.Models.InternTask> ?? Enumerable.Empty<TestCaseMS.Models.InternTask>())) {
+                @foreach (var t in (ViewBag.RecentTasks as IEnumerable<TestCaseMS.Models.TestingTask> ?? Enumerable.Empty<TestCaseMS.Models.TestingTask>())) {
                 <div class="px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 transition-colors group">
-                    <a asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id" class="text-sm font-medium text-slate-800 group-hover:text-blue-600 flex-1 min-w-0 truncate transition-colors">@t.Title</a>
-                    <span class="ml-3 shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded-full @StatusCss(t.Status)">@StatusLabel(t.Status)</span>
+                    <a asp-controller="TestingTask" asp-action="Details" asp-route-id="@t.Id" class="text-sm font-medium text-slate-800 group-hover:text-blue-600 flex-1 min-w-0 truncate transition-colors">@t.Title</a>
+                    <span class="ml-3 shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded-full @GetStatusCss(t)">@GetStatusText(t)</span>
                 </div>
                 }
-                @if (!(ViewBag.RecentTasks as IEnumerable<TestCaseMS.Models.InternTask> ?? Enumerable.Empty<TestCaseMS.Models.InternTask>()).Any()) {
+                @if (!(ViewBag.RecentTasks as IEnumerable<TestCaseMS.Models.TestingTask> ?? Enumerable.Empty<TestCaseMS.Models.TestingTask>()).Any()) {
                 <div class="px-5 py-10 text-center">
                     <div class="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
                         <svg class="w-6 h-6 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
@@ -428,17 +297,17 @@
                 <h3 class="font-semibold text-slate-700 text-sm">Deadline Mendekati</h3>
             </div>
             <div class="divide-y divide-slate-50">
-                @foreach (var t in (ViewBag.UpcomingDeadlines as IEnumerable<TestCaseMS.Models.InternTask> ?? Enumerable.Empty<TestCaseMS.Models.InternTask>())) {
+                @foreach (var t in (ViewBag.UpcomingDeadlines as IEnumerable<TestCaseMS.Models.TestingTask> ?? Enumerable.Empty<TestCaseMS.Models.TestingTask>())) {
                 var dLeft = (t.Deadline.Date - DateTime.Today).Days;
                 <div class="px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 transition-colors group">
-                    <a asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id" class="text-sm font-medium text-slate-800 group-hover:text-blue-600 flex-1 min-w-0 truncate transition-colors">@t.Title</a>
+                    <a asp-controller="TestingTask" asp-action="Details" asp-route-id="@t.Id" class="text-sm font-medium text-slate-800 group-hover:text-blue-600 flex-1 min-w-0 truncate transition-colors">@t.Title</a>
                     <span class="ml-3 shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg @(dLeft <= 1 ? "bg-red-50 text-red-600 ring-1 ring-red-200" : dLeft <= 3 ? "bg-amber-50 text-amber-600 ring-1 ring-amber-200" : "bg-slate-50 text-slate-600 ring-1 ring-slate-200")">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                         @(dLeft == 0 ? "Hari ini" : dLeft + "h lagi")
                     </span>
                 </div>
                 }
-                @if (!(ViewBag.UpcomingDeadlines as IEnumerable<TestCaseMS.Models.InternTask> ?? Enumerable.Empty<TestCaseMS.Models.InternTask>()).Any()) {
+                @if (!(ViewBag.UpcomingDeadlines as IEnumerable<TestCaseMS.Models.TestingTask> ?? Enumerable.Empty<TestCaseMS.Models.TestingTask>()).Any()) {
                 <div class="px-5 py-10 text-center">
                     <div class="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
                         <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>

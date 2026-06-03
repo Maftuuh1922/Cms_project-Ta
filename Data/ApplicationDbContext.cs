@@ -9,14 +9,13 @@ namespace TestCaseMS.Data
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options) { }
 
-        public DbSet<InternTask> Tasks { get; set; }
-        public DbSet<TaskComment> TaskComments { get; set; }
+
         public DbSet<Document> Documents { get; set; }
+        public DbSet<TestCaseRow> TestCaseRows { get; set; }
         public DbSet<Announcement> Announcements { get; set; }
         public DbSet<AnnouncementRead> AnnouncementReads { get; set; }
         public DbSet<Notification> Notifications { get; set; }
-        public DbSet<SpreadsheetFile> SpreadsheetFiles { get; set; }
-        public DbSet<InternReport> InternReports { get; set; }
+
 
         // Test Case Management
         public DbSet<Project> Projects { get; set; }
@@ -35,23 +34,7 @@ namespace TestCaseMS.Data
         {
             base.OnModelCreating(builder);
 
-            builder.Entity<InternTask>()
-                .HasOne(t => t.AssignedTo)
-                .WithMany(u => u.AssignedTasks)
-                .HasForeignKey(t => t.AssignedToId)
-                .OnDelete(DeleteBehavior.Restrict);
 
-            builder.Entity<InternTask>()
-                .HasOne(t => t.CreatedBy)
-                .WithMany(u => u.CreatedTasks)
-                .HasForeignKey(t => t.CreatedById)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            builder.Entity<TaskComment>()
-                .HasOne(c => c.User)
-                .WithMany(u => u.Comments)
-                .HasForeignKey(c => c.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
 
             builder.Entity<Document>()
                 .HasOne(d => d.UploadedBy)
@@ -77,13 +60,7 @@ namespace TestCaseMS.Data
                 .HasForeignKey(n => n.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            builder.Entity<InternTask>()
-                .Property(t => t.Status)
-                .HasConversion<string>();
 
-            builder.Entity<InternTask>()
-                .Property(t => t.Priority)
-                .HasConversion<string>();
 
             builder.Entity<Document>()
                 .Property(d => d.Category)
@@ -93,27 +70,9 @@ namespace TestCaseMS.Data
                 .Property(a => a.Category)
                 .HasConversion<string>();
 
-            builder.Entity<SpreadsheetFile>()
-                .HasOne(s => s.UploadedBy)
-                .WithMany()
-                .HasForeignKey(s => s.UploadedById)
-                .OnDelete(DeleteBehavior.Restrict);
 
-            builder.Entity<SpreadsheetFile>()
-                .HasOne(s => s.AssignedTo)
-                .WithMany()
-                .HasForeignKey(s => s.AssignedToId)
-                .OnDelete(DeleteBehavior.Restrict);
 
-            builder.Entity<InternReport>()
-                .HasOne(r => r.Intern)
-                .WithMany()
-                .HasForeignKey(r => r.InternId)
-                .OnDelete(DeleteBehavior.Cascade);
 
-            builder.Entity<InternReport>()
-                .Property(r => r.Type)
-                .HasConversion<string>();
 
             // Test Case Management
             builder.Entity<TestSuite>()

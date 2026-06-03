@@ -38,7 +38,7 @@ public class TestingDashboardController : Controller
 
     private async Task<TestingDashboardViewModel> BuildViewModelAsync(string? userId, bool isIntern)
     {
-        var query = _db.TestingTasks.Include(t => t.Progress).AsQueryable();
+        var query = _db.TestingTasks.Include(t => t.Progress).Where(t => t.ReadyStatus != "Pending").AsQueryable();
 
         if (isIntern)
         {
@@ -68,8 +68,8 @@ public class TestingDashboardController : Controller
 
         var vm = new TestingDashboardViewModel();
 
-        // Rollup logic
-        var subGroups = tasks.Where(t => t.Progress != null).GroupBy(t => t.SubModuleCode).ToList();
+        // Rollup logic — sertakan task tanpa Progress (tampil sebagai 0 progress)
+        var subGroups = tasks.GroupBy(t => t.SubModuleCode).ToList();
 
         var parentsDict = new Dictionary<string, ParentModuleProgress>();
 
@@ -96,10 +96,10 @@ public class TestingDashboardController : Controller
             var subProg = new SubModuleProgress
             {
                 Code = code,
-                TotalTestCase = sub.Sum(x => x.Progress!.TotalTestCase),
-                OkCount = sub.Sum(x => x.Progress!.OkCount),
-                NotOkCount = sub.Sum(x => x.Progress!.NotOkCount),
-                BelumCount = sub.Sum(x => x.Progress!.BelumDitestCount)
+                TotalTestCase = sub.Sum(x => x.Progress?.TotalTestCase ?? 0),
+                OkCount       = sub.Sum(x => x.Progress?.OkCount ?? 0),
+                NotOkCount    = sub.Sum(x => x.Progress?.NotOkCount ?? 0),
+                BelumCount    = sub.Sum(x => x.Progress?.BelumDitestCount ?? 0)
             };
             subProg.ProgressPercent = subProg.TotalTestCase > 0 ? Math.Round((double)subProg.OkCount / subProg.TotalTestCase * 100, 2) : 0;
 
@@ -119,9 +119,9 @@ public class TestingDashboardController : Controller
         }
 
         vm.TotalTestCase = vm.ParentModules.Sum(p => p.TotalTestCase);
-        vm.TotalOk = vm.ParentModules.Sum(p => p.OkCount);
-        vm.TotalNotOk = tasks.Where(t => t.Progress != null).Sum(t => t.Progress!.NotOkCount);
-        vm.TotalBelum = tasks.Where(t => t.Progress != null).Sum(t => t.Progress!.BelumDitestCount);
+        vm.TotalOk       = vm.ParentModules.Sum(p => p.OkCount);
+        vm.TotalNotOk    = tasks.Sum(t => t.Progress?.NotOkCount ?? 0);
+        vm.TotalBelum    = tasks.Sum(t => t.Progress?.BelumDitestCount ?? 0);
         vm.OverallProgress = vm.TotalTestCase > 0 ? Math.Round((double)vm.TotalOk / vm.TotalTestCase * 100, 2) : 0;
 
         return vm;

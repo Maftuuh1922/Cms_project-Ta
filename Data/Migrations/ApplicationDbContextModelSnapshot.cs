@@ -365,113 +365,6 @@ namespace TestCaseMS.Data.Migrations
                     b.ToTable("Documents");
                 });
 
-            modelBuilder.Entity("TestCaseMS.Models.InternReport", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("InternId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<bool>("IsRead")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTime?>("ReadAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime>("SubmittedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("InternId");
-
-                    b.ToTable("InternReports");
-                });
-
-            modelBuilder.Entity("TestCaseMS.Models.InternTask", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("AssignedToId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Category")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("CreatedById")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<DateTime>("Deadline")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("EstimatedDuration")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("GitHubUrl")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Priority")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ReferenceLink")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("ReminderSent")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("RevisionNote")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("TechnicalInstructions")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AssignedToId");
-
-                    b.HasIndex("CreatedById");
-
-                    b.ToTable("Tasks");
-                });
-
             modelBuilder.Entity("TestCaseMS.Models.IssueLog", b =>
                 {
                     b.Property<int>("Id")
@@ -689,91 +582,6 @@ namespace TestCaseMS.Data.Migrations
                     b.ToTable("QEProjects");
                 });
 
-            modelBuilder.Entity("TestCaseMS.Models.SpreadsheetFile", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("AssignedToId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Category")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("FileName")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("FilePath")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("UploadedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("UploadedById")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AssignedToId");
-
-                    b.HasIndex("UploadedById");
-
-                    b.ToTable("SpreadsheetFiles");
-                });
-
-            modelBuilder.Entity("TestCaseMS.Models.TaskComment", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("AttachmentPath")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("FileName")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("LinkTitle")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("LinkUrl")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("TaskId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TaskId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("TaskComments");
-                });
-
             modelBuilder.Entity("TestCaseMS.Models.TestCase", b =>
                 {
                     b.Property<int>("Id")
@@ -804,6 +612,51 @@ namespace TestCaseMS.Data.Migrations
                     b.HasIndex("TestSuiteId");
 
                     b.ToTable("TestCases");
+                });
+
+            modelBuilder.Entity("TestCaseMS.Models.TestCaseRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActualResult")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ExpectedResult")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RowNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("TestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TestedById")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("TestingTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestedById");
+
+                    b.HasIndex("TestingTaskId");
+
+                    b.ToTable("TestCaseRows");
                 });
 
             modelBuilder.Entity("TestCaseMS.Models.TestExecution", b =>
@@ -1076,35 +929,6 @@ namespace TestCaseMS.Data.Migrations
                     b.Navigation("UploadedBy");
                 });
 
-            modelBuilder.Entity("TestCaseMS.Models.InternReport", b =>
-                {
-                    b.HasOne("TestCaseMS.Models.ApplicationUser", "Intern")
-                        .WithMany()
-                        .HasForeignKey("InternId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Intern");
-                });
-
-            modelBuilder.Entity("TestCaseMS.Models.InternTask", b =>
-                {
-                    b.HasOne("TestCaseMS.Models.ApplicationUser", "AssignedTo")
-                        .WithMany("AssignedTasks")
-                        .HasForeignKey("AssignedToId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("TestCaseMS.Models.ApplicationUser", "CreatedBy")
-                        .WithMany("CreatedTasks")
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("AssignedTo");
-
-                    b.Navigation("CreatedBy");
-                });
-
             modelBuilder.Entity("TestCaseMS.Models.IssueLog", b =>
                 {
                     b.HasOne("TestCaseMS.Models.ApplicationUser", "AssignedTo")
@@ -1172,43 +996,6 @@ namespace TestCaseMS.Data.Migrations
                     b.Navigation("CreatedBy");
                 });
 
-            modelBuilder.Entity("TestCaseMS.Models.SpreadsheetFile", b =>
-                {
-                    b.HasOne("TestCaseMS.Models.ApplicationUser", "AssignedTo")
-                        .WithMany()
-                        .HasForeignKey("AssignedToId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("TestCaseMS.Models.ApplicationUser", "UploadedBy")
-                        .WithMany()
-                        .HasForeignKey("UploadedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("AssignedTo");
-
-                    b.Navigation("UploadedBy");
-                });
-
-            modelBuilder.Entity("TestCaseMS.Models.TaskComment", b =>
-                {
-                    b.HasOne("TestCaseMS.Models.InternTask", "Task")
-                        .WithMany("Comments")
-                        .HasForeignKey("TaskId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("TestCaseMS.Models.ApplicationUser", "User")
-                        .WithMany("Comments")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Task");
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("TestCaseMS.Models.TestCase", b =>
                 {
                     b.HasOne("TestCaseMS.Models.TestSuite", "TestSuite")
@@ -1218,6 +1005,23 @@ namespace TestCaseMS.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("TestSuite");
+                });
+
+            modelBuilder.Entity("TestCaseMS.Models.TestCaseRow", b =>
+                {
+                    b.HasOne("TestCaseMS.Models.ApplicationUser", "TestedBy")
+                        .WithMany()
+                        .HasForeignKey("TestedById");
+
+                    b.HasOne("TestCaseMS.Models.TestingTask", "TestingTask")
+                        .WithMany()
+                        .HasForeignKey("TestingTaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TestedBy");
+
+                    b.Navigation("TestingTask");
                 });
 
             modelBuilder.Entity("TestCaseMS.Models.TestExecution", b =>
@@ -1294,22 +1098,11 @@ namespace TestCaseMS.Data.Migrations
                 {
                     b.Navigation("AnnouncementReads");
 
-                    b.Navigation("AssignedTasks");
-
-                    b.Navigation("Comments");
-
                     b.Navigation("CreatedAnnouncements");
-
-                    b.Navigation("CreatedTasks");
 
                     b.Navigation("Notifications");
 
                     b.Navigation("UploadedDocuments");
-                });
-
-            modelBuilder.Entity("TestCaseMS.Models.InternTask", b =>
-                {
-                    b.Navigation("Comments");
                 });
 
             modelBuilder.Entity("TestCaseMS.Models.IssueLog", b =>

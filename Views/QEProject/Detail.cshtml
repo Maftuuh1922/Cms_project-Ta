@@ -14,20 +14,8 @@
     string StatusLabel(string s) => s switch {
         "Active" => "Aktif", "Completed" => "Selesai", "OnHold" => "Ditahan", _ => s
     };
-    string ReadyBadge(string s) => s switch {
-        "Pending"     => "bg-slate-100 text-slate-500",
-        "ReadyToTest" => "bg-green-100 text-green-700",
-        "InProgress"  => "bg-blue-100 text-blue-700",
-        "Done"        => "bg-emerald-100 text-emerald-700",
-        _ => "bg-slate-100 text-slate-400"
-    };
-    string ReadyLabel(string s) => s switch {
-        "Pending"     => "⏳ Pending",
-        "ReadyToTest" => "✅ Siap Ditest",
-        "InProgress"  => "🔵 Sedang Ditest",
-        "Done"        => "🏁 Selesai",
-        _ => s
-    };
+    string ReadyBadge(string s) => s == "Pending" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800";
+    string ReadyLabel(string s) => s == "Pending" ? "DRAFT" : "PUBLISHED";
     string PriorityColor(string p) => p switch {
         "Critical" => "bg-red-500",
         "High"     => "bg-orange-400",
@@ -42,6 +30,17 @@
     var totalNotOk = withProg.Sum(t => t.Progress!.NotOkCount);
     var totalBelum = withProg.Sum(t => t.Progress!.BelumDitestCount);
     var overallPct = totalCase > 0 ? Math.Round((double)totalOk / totalCase * 100, 1) : 0.0;
+    
+    // Dynamic Rundown Metrics
+    var sisaScript = totalCase - totalOk; // Belum + Not Ok
+    var totalHari = (Model.Deadline.Date - Model.StartDate.Date).TotalDays;
+    totalHari = totalHari > 0 ? totalHari : 1;
+    var sisaHari = (Model.Deadline.Date - DateTime.Today).TotalDays;
+    sisaHari = sisaHari > 0 ? sisaHari : 1;
+    
+    var jmlTester = allTasks.Where(t => t.AssignedToId != null).Select(t => t.AssignedToId).Distinct().Count();
+    var targetHarian = sisaScript > 0 ? Math.Ceiling(sisaScript / sisaHari) : 0;
+    var targetPerOrang = (targetHarian > 0 && jmlTester > 0) ? Math.Ceiling(targetHarian / jmlTester) : 0;
 
     var parentGroups = allTasks
         .GroupBy(t => t.ParentModuleCode)
@@ -76,9 +75,31 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
                 Google Drive
             </a>
+            @if (isAdmin)
+            {
+                <button onclick="loadDriveFiles()"
+                        class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:border-green-400 text-slate-600 hover:text-green-700 font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    File Drive
+                </button>
+            }
         }
         @if (isAdmin)
         {
+            @if (!string.IsNullOrEmpty(Model.DriveFolderUrl))
+            {
+                <form asp-action="AutoGenerateModules" asp-route-id="@Model.Id" method="post" class="inline" onsubmit="return confirm('Sistem akan memindai Google Drive dan membuat modul otomatis untuk setiap file Sheets yang ditemukan. Lanjutkan?');">
+                    <button type="submit" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm" title="Buat Modul Otomatis dari Drive">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        Auto-Generate
+                    </button>
+                </form>
+            }
+            <button onclick="document.getElementById('uploadModal').classList.remove('hidden')"
+                    class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm" title="Upload File / Folder">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                Upload File/Folder
+            </button>
             <button onclick="document.getElementById('addModuleModal').classList.remove('hidden')"
                     class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -135,6 +156,43 @@
         <p class="text-2xl font-black @TextColor(overallPct)">@overallPct%</p>
         <div class="w-full bg-slate-100 rounded-full h-1.5 mt-1.5">
             <div class="h-1.5 rounded-full transition-all @BarColor(overallPct)" style="width:@overallPct%"></div>
+        </div>
+    </div>
+</div>
+
+@* ─── RUNDOWN METRICS (DYNAMIC) ─── *@
+<div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-6 shadow-md border border-slate-700 mb-6 text-white">
+    <div class="flex items-center justify-between mb-4 border-b border-slate-700 pb-3">
+        <h2 class="text-lg font-bold flex items-center gap-2">
+            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            Analisis Target & Rundown
+        </h2>
+        <span class="text-xs font-medium text-slate-400 bg-slate-800 px-3 py-1 rounded-full border border-slate-700">Otomatis menyesuaikan</span>
+    </div>
+    
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 divide-x divide-slate-700">
+        <div class="px-2">
+            <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">Sisa Script</p>
+            <p class="text-2xl font-black text-white">@sisaScript</p>
+            <p class="text-xs text-red-400 mt-0.5">Test Case</p>
+        </div>
+        <div class="px-4">
+            <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">Sisa Waktu</p>
+            <p class="text-2xl font-black text-white">@sisaHari</p>
+            <p class="text-xs text-amber-400 mt-0.5">Hari Kerja</p>
+        </div>
+        <div class="px-4">
+            <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">Jumlah Tester</p>
+            <p class="text-2xl font-black text-white">@jmlTester</p>
+            <p class="text-xs text-blue-400 mt-0.5">Pemagang Aktif</p>
+        </div>
+        <div class="px-4 col-span-2 bg-slate-800/50 rounded-xl p-3 border border-slate-700">
+            <p class="text-xs font-bold text-slate-300 uppercase mb-1">Target Penyelesaian</p>
+            <div class="flex items-end gap-2">
+                <p class="text-3xl font-black text-emerald-400">@targetHarian</p>
+                <p class="text-sm text-slate-400 mb-1">script / hari</p>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Estimasi beban: <strong class="text-emerald-300">@targetPerOrang script/orang/hari</strong></p>
         </div>
     </div>
 </div>
@@ -202,8 +260,10 @@
                     var resolvedCount  = allIssues.Count(i => i.Status is "Resolved" or "Closed");
 
                     var firstTask = subTasks.First();
+                    // PENTING: ambil URL dari task yang benar-benar punya URL tersebut
                     var sheetsUrl = firstTask.GoogleSheetsUrl;
-                    var docsUrl   = firstTask.GoogleDocsUrl;
+                    // Docs URL: ambil dari task yang punya GoogleDocsUrl, bukan dari firstTask saja
+                    var docsUrl   = subTasks.FirstOrDefault(t => !string.IsNullOrEmpty(t.GoogleDocsUrl))?.GoogleDocsUrl;
 
                     <div class="px-5 py-4 hover:bg-slate-50/70 transition group">
                         <div class="flex flex-col sm:flex-row sm:items-start gap-3">
@@ -253,18 +313,42 @@
 
                             @* RIGHT: action buttons *@
                             <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-                                @if (!string.IsNullOrEmpty(sheetsUrl))
+                                @* Sheets: selalu buka tab baru, JANGAN embed *@
+                                @if (true)
                                 {
-                                    <a href="@sheetsUrl" target="_blank"
-                                       class="inline-flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-50 hover:bg-green-100 px-2.5 py-1.5 rounded-lg transition" title="Google Sheets">
-                                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-                                        Sheets
+                                    <a href="/TestCaseExecution/Index?taskId=@firstTask.Id"
+                                       class="inline-flex items-center gap-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-lg transition shadow-sm" title="Mulai Eksekusi Test Case">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                        Eksekusi
                                     </a>
+                                    
+                                    @if (!string.IsNullOrEmpty(sheetsUrl))
+                                    {
+                                        <a href="@sheetsUrl" target="_blank" rel="noopener"
+                                           class="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 hover:bg-slate-200 px-2 py-1.5 rounded-lg transition" title="Download File Excel Asli">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                        </a>
+                                    }
+                                }
+                                @* Docs: embed di modal, pastikan URL-nya adalah Docs bukan Sheets *@
+                                @{
+                                    var safeDocsEmbed = docsUrl ?? "";
+                                    if (!string.IsNullOrEmpty(docsUrl))
+                                    {
+                                        if (docsUrl.Contains("docs.google.com/document"))
+                                            safeDocsEmbed = System.Text.RegularExpressions.Regex.Replace(docsUrl, @"/edit.*$|/pub.*$", "/preview");
+                                        else if (docsUrl.Contains("docs.google.com/spreadsheets"))
+                                            safeDocsEmbed = System.Text.RegularExpressions.Regex.Replace(docsUrl, @"/edit.*$", "/preview");
+                                        else if (docsUrl.Contains("docs.google.com/presentation"))
+                                            safeDocsEmbed = System.Text.RegularExpressions.Regex.Replace(docsUrl, @"/edit.*$", "/preview");
+                                        else if (docsUrl.Contains("drive.google.com/file"))
+                                            safeDocsEmbed = System.Text.RegularExpressions.Regex.Replace(docsUrl, @"/view.*$|/edit.*$", "/preview");
+                                    }
                                 }
                                 @if (!string.IsNullOrEmpty(docsUrl))
                                 {
-                                    <button onclick="openDocsModal('@docsUrl','@subCode')"
-                                            class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition" title="Lihat Dokumen">
+                                    <button onclick="openEmbedModal('@Html.Raw(safeDocsEmbed.Replace("'","\\'"))', '@Html.Raw(subCode.Replace("'","\\'"))', '@Html.Raw(docsUrl.Replace("'","\\'"))')"
+                                            class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition" title="Lihat Dokumen Test Case">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                         Docs
                                     </button>
@@ -307,19 +391,46 @@
             <h3 class="font-bold text-slate-700 mb-1 text-lg">Proyek ini belum punya modul</h3>
             <p class="text-sm text-slate-400 mb-6 max-w-sm mx-auto">
                 Tambahkan modul (tugas testing) ke proyek ini agar progress dapat dipantau di sini.
-            </p>
+            <div class="mb-4">
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-left max-w-2xl mx-auto shadow-sm">
+                    <h4 class="text-sm font-bold text-amber-800 flex items-center gap-2 mb-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        Penting: Akses Google Drive
+                    </h4>
+                    <p class="text-xs text-amber-700 leading-relaxed mb-2">
+                        Sistem tidak bisa membaca file jika folder Drive belum dibagikan. Pastikan Anda telah menekan tombol <strong>Share/Bagikan</strong> pada folder Google Drive proyek ini, dan tambahkan email bot berikut sebagai <strong>Editor</strong>:
+                    </p>
+                    <div class="bg-white border border-amber-200 p-2 rounded flex items-center justify-between">
+                        <code class="text-xs text-slate-800 font-mono select-all">qe-testing-bot@xraider-73afe.iam.gserviceaccount.com</code>
+                    </div>
+                </div>
+            </div>
+
             @if (isAdmin)
             {
-                <div class="flex items-center justify-center gap-3">
+                <div class="flex items-center justify-center gap-3 flex-wrap">
+                    @if (!string.IsNullOrEmpty(Model.DriveFolderUrl))
+                    {
+                        <form asp-action="AutoGenerateModules" asp-route-id="@Model.Id" method="post" class="inline" onsubmit="return confirm('Sistem akan memindai folder Google Drive proyek ini dan membuat tugas otomatis untuk setiap file Google Sheets. Lanjutkan?');">
+                            <button type="submit" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition shadow-sm">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                                Auto-Generate dari Drive
+                            </button>
+                        </form>
+                    }
+                    <button type="button" onclick="document.getElementById('uploadModal').classList.remove('hidden')" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-5 rounded-xl transition shadow-md hover:shadow-lg">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        Upload File/Folder
+                    </button>
                     <button onclick="document.getElementById('addModuleModal').classList.remove('hidden')"
-                            class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition">
+                            class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition shadow-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                        Hubungkan Tugas yang Ada
+                        Hubungkan Tugas Lama
                     </button>
                     <a asp-controller="TestingTask" asp-action="Create" asp-route-projectId="@Model.Id"
-                       class="inline-flex items-center gap-2 bg-white border border-slate-200 hover:border-blue-400 text-slate-600 font-bold py-2.5 px-5 rounded-xl text-sm transition">
+                       class="inline-flex items-center gap-2 bg-white border border-slate-200 hover:border-blue-400 text-slate-600 font-bold py-2.5 px-5 rounded-xl text-sm transition shadow-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                        Buat Tugas Baru
+                        Buat Tugas Manual
                     </a>
                 </div>
             }
@@ -416,6 +527,86 @@
     </div>
 }
 
+@* ─── DRIVE FILES PANEL ──────────────────────────────────────────────────── *@
+@if (isAdmin)
+{
+    var allLinkedTasks = Model.TestingTasks.OrderBy(t => t.SubModuleCode).ToList();
+
+    <div id="drivePanel" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="document.getElementById('drivePanel').classList.add('hidden')"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col z-10">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                <div>
+                    <h2 class="font-bold text-slate-800 text-lg">📁 File di Google Drive</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Pilih file → hubungkan ke modul · atau klik Outline untuk melihat isi dokumen</p>
+                </div>
+                <button onclick="document.getElementById('drivePanel').classList.add('hidden')"
+                        class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto px-4 py-3">
+                <div id="driveLoader" class="hidden py-8 text-center">
+                    <svg class="w-7 h-7 text-slate-300 animate-spin mx-auto mb-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
+                    <p class="text-sm text-slate-400">Membaca folder Drive...</p>
+                </div>
+                <div id="driveError" class="hidden text-sm text-red-500 bg-red-50 rounded-xl p-3 my-2"></div>
+                <div id="driveFileList" class="space-y-1"></div>
+            </div>
+
+            @* Assign bar — muncul setelah file dipilih *@
+            <div id="driveAssignBar" class="hidden border-t border-slate-100 px-6 py-4 bg-slate-50 rounded-b-2xl">
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Hubungkan ke Modul:</p>
+                <p class="text-sm font-semibold text-blue-700 mb-3 truncate">📄 <span id="selectedFileName"></span></p>
+                <div class="flex gap-2">
+                    <select id="assignModuleSelect" class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="">-- Pilih Modul --</option>
+                        @foreach (var t in allLinkedTasks)
+                        {
+                            <option value="@t.Id">@t.SubModuleCode — @t.Title</option>
+                        }
+                    </select>
+                    <button onclick="assignFileToModule()"
+                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition whitespace-nowrap">
+                        Hubungkan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ─── OUTLINE MODAL ───────────────────────────────────────────────────── *@
+    <div id="outlineModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeOutlineModal()"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col z-10">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                <div class="min-w-0">
+                    <p class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Outline Dokumen</p>
+                    <h3 class="font-bold text-slate-800 text-sm truncate" id="outlineTitle">—</h3>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span id="outlineCount" class="text-[10px] bg-blue-50 text-blue-600 font-bold px-2 py-0.5 rounded-full"></span>
+                    <button onclick="closeOutlineModal()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto px-4 py-3">
+                <div id="outlineLoading" class="hidden py-8 text-center">
+                    <svg class="w-7 h-7 text-slate-300 animate-spin mx-auto mb-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
+                    <p class="text-sm text-slate-400">Membaca isi dokumen...</p>
+                </div>
+                <div id="outlineError" class="hidden text-sm text-red-500 bg-red-50 rounded-xl p-3 mb-2"></div>
+                <div id="outlineContent" class="py-1"></div>
+            </div>
+            <div class="px-5 py-3 border-t border-slate-50 text-xs text-slate-400 bg-slate-50 rounded-b-2xl">
+                💡 Heading 1/2/3 di dokumen menjadi struktur menu test case
+            </div>
+        </div>
+    </div>
+}
+
 @* ─── DOCS MODAL ───────────────────────────────────────────────────────────── *@
 <div id="docsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeDocsModal()"></div>
@@ -446,37 +637,276 @@
     </div>
 </div>
 
+<!-- Modal Upload Excel & Dokumen -->
+<div id="uploadModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="document.getElementById('uploadModal').classList.add('hidden')"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+        <form asp-action="UploadAndGenerate" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="id" value="@Model.Id" />
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 class="font-bold text-slate-800 text-lg">📤 Upload File / Folder</h3>
+                <button type="button" onclick="document.getElementById('uploadModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <p class="text-sm text-slate-600 mb-4">Pilih file atau folder dari komputer Anda. Jika formatnya <b>Excel (.xlsx)</b>, sistem akan otomatis menjadikannya Modul Pengujian dan mengekstrak semua baris Skenario ke dalam tabel (Proses ini mungkin memakan waktu agak lama jika file sangat besar). Format lain akan disimpan sebagai Dokumen biasa.</p>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- Upload File Biasa -->
+                    <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:bg-slate-50 transition cursor-pointer relative">
+                        <input type="file" name="excelFiles" multiple required class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onchange="document.getElementById('fileCount').textContent = this.files.length + ' file dipilih'; document.getElementById('folderInput').disabled = true;" id="fileInput" />
+                        <svg class="w-8 h-8 text-blue-500 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        <span class="text-sm text-slate-700 font-bold block mb-1">Pilih File</span>
+                        <span class="text-xs text-slate-500" id="fileCount">Bisa pilih banyak</span>
+                    </div>
+
+                    <!-- Upload Folder -->
+                    <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:bg-slate-50 transition cursor-pointer relative">
+                        <input type="file" name="excelFiles" webkitdirectory directory multiple required class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onchange="document.getElementById('folderCount').textContent = this.files.length + ' file dalam folder'; document.getElementById('fileInput').disabled = true;" id="folderInput" />
+                        <svg class="w-8 h-8 text-amber-500 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                        <span class="text-sm text-slate-700 font-bold block mb-1">Pilih Folder</span>
+                        <span class="text-xs text-slate-500" id="folderCount">Otomatis isi folder</span>
+                    </div>
+                </div>
+                
+                <div class="mt-4 p-3 bg-blue-50 text-blue-800 text-xs rounded-lg border border-blue-100 flex gap-2">
+                    <svg class="w-4 h-4 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <p>Proses ekstrak Skenario (bongkar Excel) bekerja secara otomatis di belakang layar. Mohon jangan tutup halaman saat loading <b>"Mengupload..."</b> sedang berjalan.</p>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button type="button" onclick="document.getElementById('uploadModal').classList.add('hidden'); document.getElementById('fileInput').disabled = false; document.getElementById('folderInput').disabled = false; document.getElementById('fileCount').textContent = 'Bisa pilih banyak'; document.getElementById('folderCount').textContent = 'Otomatis isi folder'; document.getElementById('fileInput').value = ''; document.getElementById('folderInput').value = '';" class="px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 bg-slate-100 rounded-lg transition">Batal</button>
+                <button type="submit" onclick="this.innerHTML = 'Mengupload...'; this.classList.add('opacity-70');" class="px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-md">Mulai Upload</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 @section Scripts {
 <script>
-function buildEmbedUrl(url) {
-    if (!url) return '';
-    if (url.includes('docs.google.com/document'))     return url.replace(/\/edit.*$/, '/preview').replace(/\/pub.*$/, '/preview');
-    if (url.includes('docs.google.com/spreadsheets')) return url.replace(/\/edit.*$/, '/preview');
-    if (url.includes('docs.google.com/presentation')) return url.replace(/\/edit.*$/, '/preview');
-    return url;
+// ═══════════════════════════════════════════════════════════════
+// DRIVE FILE PICKER
+// ═══════════════════════════════════════════════════════════════
+const PROJECT_ID = @Model.Id;
+let driveFiles   = [];
+let currentTaskId = null;
+
+async function loadDriveFiles() {
+    const panel  = document.getElementById('drivePanel');
+    const loader = document.getElementById('driveLoader');
+    const list   = document.getElementById('driveFileList');
+    const err    = document.getElementById('driveError');
+
+    panel.classList.remove('hidden');
+    loader.classList.remove('hidden');
+    list.innerHTML = '';
+    err.classList.add('hidden');
+
+    try {
+        const res  = await fetch(`/QEProject/GetDriveFiles?id=${PROJECT_ID}`);
+        const data = await res.json();
+
+        loader.classList.add('hidden');
+
+        if (!data.success) {
+            err.textContent = data.message;
+            err.classList.remove('hidden');
+            return;
+        }
+
+        driveFiles = data.files || [];
+
+        if (driveFiles.length === 0) {
+            list.innerHTML = '<p class="text-sm text-slate-400 py-6 text-center">Folder kosong atau tidak ada file.</p>';
+            return;
+        }
+
+        const iconFor = (type) => ({
+            'Google Docs'   : '📄',
+            'Google Sheets' : '📊',
+            'Google Slides' : '📑',
+            'PDF'           : '🔴',
+            'Word'          : '📘',
+            'Excel'         : '📗',
+            'PowerPoint'    : '📙',
+            'Image'         : '🖼',
+        })[type] || '📎';
+
+        list.innerHTML = driveFiles.map(f => `
+            <div class="drive-file flex items-center gap-3 p-3 rounded-xl hover:bg-blue-50 cursor-pointer border border-transparent hover:border-blue-100 transition group"
+                 data-url="${f.webUrl}" data-embed="${f.embedUrl}" data-name="${f.name.replace(/"/g,'&quot;')}" data-type="${f.fileType}"
+                 onclick="selectDriveFile(this)">
+                <span class="text-2xl shrink-0">${iconFor(f.fileType)}</span>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-semibold text-slate-800 truncate">${f.name}</p>
+                    <p class="text-[11px] text-slate-400">${f.fileType}${f.modified ? ' · ' + f.modified : ''}</p>
+                </div>
+                <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
+                    <button onclick="event.stopPropagation(); previewFile('${f.embedUrl}','${f.name.replace(/'/g,"\\'")}')"
+                            class="text-[11px] px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg">👁 Preview</button>
+                    <button onclick="event.stopPropagation(); parseDocOutline('${f.webUrl}','${f.name.replace(/'/g,"\\'")}')"
+                            class="text-[11px] px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg">📋 Outline</button>
+                </div>
+            </div>
+        `).join('');
+    } catch(e) {
+        loader.classList.add('hidden');
+        err.textContent = 'Gagal memuat: ' + e.message;
+        err.classList.remove('hidden');
+    }
 }
-function openDocsModal(rawUrl, code) {
-    document.getElementById('modalTitle').textContent = code;
-    document.getElementById('modalOpenLink').href = rawUrl;
+
+function selectDriveFile(el) {
+    document.querySelectorAll('.drive-file').forEach(d => d.classList.remove('bg-blue-50','border-blue-300'));
+    el.classList.add('bg-blue-50','border-blue-300');
+    document.getElementById('selectedFileName').textContent = el.dataset.name;
+    document.getElementById('driveAssignBar').classList.remove('hidden');
+    window._selectedFileUrl = el.dataset.url;
+    window._selectedEmbedUrl = el.dataset.embed;
+}
+
+// ── Assign file ke modul tertentu via dropdown ──
+function assignFileToModule() {
+    const sel = document.getElementById('assignModuleSelect');
+    currentTaskId = sel.value;
+    if (!currentTaskId || !window._selectedFileUrl) return;
+
+    fetch(`/QEProject/SaveDocsUrl?taskId=${currentTaskId}&docsUrl=${encodeURIComponent(window._selectedFileUrl)}`, { method:'POST',
+        headers: { 'RequestVerificationToken': document.querySelector('input[name=__RequestVerificationToken]')?.value || '' }
+    }).then(r => {
+        if (r.ok) {
+            showToast('✅ File berhasil dihubungkan ke modul!');
+            setTimeout(() => location.reload(), 800);
+        }
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DOC OUTLINE
+// ═══════════════════════════════════════════════════════════════
+async function parseDocOutline(url, name) {
+    const modal   = document.getElementById('outlineModal');
+    const title   = document.getElementById('outlineTitle');
+    const loading = document.getElementById('outlineLoading');
+    const content = document.getElementById('outlineContent');
+    const errEl   = document.getElementById('outlineError');
+
+    title.textContent = name;
+    loading.classList.remove('hidden');
+    content.innerHTML = '';
+    errEl.classList.add('hidden');
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+
+    try {
+        const res  = await fetch(`/QEProject/GetDocOutline?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+        loading.classList.add('hidden');
+
+        if (!data.success) {
+            errEl.textContent = data.error || 'Gagal membaca dokumen.';
+            errEl.classList.remove('hidden');
+            return;
+        }
+
+        if (!data.sections || data.sections.length === 0) {
+            content.innerHTML = '<p class="text-sm text-slate-400 py-4 text-center">Tidak ada heading di dokumen ini.<br>Pastikan dokumen menggunakan format Heading 1/2/3.</p>';
+            return;
+        }
+
+        // Render tree
+        content.innerHTML = renderOutlineTree(data.tree);
+        // Show total count
+        const total = data.sections.length;
+        document.getElementById('outlineCount').textContent = `${total} item`;
+    } catch(e) {
+        loading.classList.add('hidden');
+        errEl.textContent = 'Error: ' + e.message;
+        errEl.classList.remove('hidden');
+    }
+}
+
+function renderOutlineTree(nodes, depth = 0) {
+    if (!nodes || nodes.length === 0) return '';
+    const colors  = ['text-slate-800','text-slate-700','text-slate-600','text-slate-500'];
+    const sizes   = ['text-sm font-bold','text-sm font-semibold','text-xs font-medium','text-xs'];
+    const bullets = ['●','◆','▸','–'];
+    let html = '';
+    for (const n of nodes) {
+        const d   = Math.min(depth, 3);
+        const pad = d * 16;
+        html += `
+            <div class="flex items-start gap-2 py-1.5 px-2 rounded-lg hover:bg-slate-50 group" style="padding-left:${pad + 8}px">
+                <span class="${colors[d]} opacity-40 text-[10px] mt-0.5 shrink-0">${bullets[d]}</span>
+                <span class="${colors[d]} ${sizes[d]} flex-1">${n.text}</span>
+                <span class="text-[9px] text-slate-300 font-mono opacity-0 group-hover:opacity-100">H${n.level}</span>
+            </div>
+        `;
+        if (n.children && n.children.length > 0) {
+            html += renderOutlineTree(n.children, depth + 1);
+        }
+    }
+    return html;
+}
+
+function closeOutlineModal() {
+    document.getElementById('outlineModal').classList.add('hidden');
+    document.body.style.overflow = '';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DOCS / FILE PREVIEW MODAL
+// ═══════════════════════════════════════════════════════════════
+// openEmbedModal: menerima embedUrl (sudah /preview), label, dan originalUrl
+function openEmbedModal(embedUrl, label, originalUrl) {
+    document.getElementById('modalTitle').textContent = label;
+    document.getElementById('modalOpenLink').href = originalUrl || embedUrl;
     document.getElementById('docsLoader').style.display = 'flex';
-    document.getElementById('docsFrame').src = buildEmbedUrl(rawUrl);
+    document.getElementById('docsFrame').src = embedUrl;
     document.getElementById('docsModal').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+}
+function previewFile(embedUrl, name) {
+    openEmbedModal(embedUrl, name, embedUrl.replace('/preview',''));
+}
+function openDocsModal(rawUrl, code) {
+    // hanya untuk backward-compat - tidak dipakai lagi di baris modul
+    const embed = rawUrl.includes('docs.google.com/document')     ? rawUrl.replace(/\/edit.*$/,'/preview').replace(/\/pub.*$/,'/preview')
+                : rawUrl.includes('docs.google.com/spreadsheets') ? rawUrl.replace(/\/edit.*$/,'/preview')
+                : rawUrl.includes('docs.google.com/presentation') ? rawUrl.replace(/\/edit.*$/,'/preview')
+                : rawUrl.includes('drive.google.com/file')        ? rawUrl.replace(/\/view.*$|\/edit.*$/,'/preview')
+                : rawUrl;
+    openEmbedModal(embed, code, rawUrl);
 }
 function closeDocsModal() {
     document.getElementById('docsModal').classList.add('hidden');
     document.getElementById('docsFrame').src = '';
     document.body.style.overflow = '';
 }
+
+// ── misc ──
+function showToast(msg) {
+    const t = document.createElement('div');
+    t.className = 'fixed bottom-6 right-6 bg-green-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg z-[200] transition-all';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2500);
+}
 function filterTasks() {
     const q = document.getElementById('taskSearch').value.toLowerCase();
-    document.querySelectorAll('.task-row').forEach(row => {
-        row.style.display = row.dataset.search.includes(q) ? '' : 'none';
-    });
+    document.querySelectorAll('.task-row').forEach(r => r.style.display = r.dataset.search.includes(q) ? '' : 'none');
 }
 function toggleAll(cb) {
     document.querySelectorAll('#taskList input[type=checkbox]').forEach(c => c.checked = cb.checked);
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDocsModal(); document.getElementById('addModuleModal')?.classList.add('hidden'); } });
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        closeDocsModal();
+        closeOutlineModal();
+        document.getElementById('addModuleModal')?.classList.add('hidden');
+        document.getElementById('drivePanel')?.classList.add('hidden');
+    }
+});
 </script>
 }

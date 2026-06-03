@@ -84,61 +84,18 @@ public class TestingTaskController : Controller
 
         if (assignedToId == "ALL")
         {
-            var interns = await _db.Users.Where(u => u.Role == "Intern" && u.IsActive).ToListAsync();
-            var tasksToCreate = new List<TestingTask>();
-
-            foreach (var intern in interns)
-            {
-                var newTask = new TestingTask
-                {
-                    Title           = model.Title,
-                    Description     = model.Description,
-                    Instructions    = model.Instructions,
-                    GoogleSheetsUrl = model.GoogleSheetsUrl,
-                    GoogleDocsUrl   = model.GoogleDocsUrl,
-                    SubModuleCode   = model.SubModuleCode,
-                    ParentModuleCode= model.ParentModuleCode,
-                    Deadline        = model.Deadline,
-                    CreatedAt       = model.CreatedAt,
-                    IsActive        = true,
-                    ReadyStatus     = "Pending",
-                    QEProjectId     = model.QEProjectId,
-                    PICId           = model.PICId,
-                    AssignedById    = model.AssignedById,
-                    AssignedToId    = intern.Id
-                };
-                tasksToCreate.Add(newTask);
-            }
-
-            _db.TestingTasks.AddRange(tasksToCreate);
-            await _db.SaveChangesAsync();
-
-            foreach (var task in tasksToCreate)
-            {
-                await _notif.CreateAsync(
-                    task.AssignedToId!,
-                    $"Tugas Testing Baru: {task.Title} ({task.SubModuleCode})",
-                    $"/MyTask/Detail/{task.Id}"
-                );
-            }
+            model.AssignedToId = null; // null means ALL interns
         }
         else
         {
             model.AssignedToId = string.IsNullOrEmpty(assignedToId) ? null : assignedToId;
-            _db.TestingTasks.Add(model);
-            await _db.SaveChangesAsync();
-
-            if (model.AssignedToId != null)
-            {
-                await _notif.CreateAsync(
-                    model.AssignedToId,
-                    $"Tugas Testing Baru: {model.Title} ({model.SubModuleCode})",
-                    $"/MyTask/Detail/{model.Id}"
-                );
-            }
         }
 
-        return RedirectToAction(nameof(Index));
+        _db.TestingTasks.Add(model);
+        await _db.SaveChangesAsync();
+        TempData["Success"] = "Tugas berhasil dibuat sebagai DRAFT. Jangan lupa Publish jika sudah siap dites.";
+
+        return RedirectToAction(nameof(Detail), new { id = model.Id });
     }
 
     public async Task<IActionResult> Detail(int id)
@@ -149,6 +106,52 @@ public class TestingTaskController : Controller
             .FirstOrDefaultAsync(t => t.Id == id);
 
         if (task == null) return NotFound();
+
+        // Auto-sync progress when viewing detail
+        if (!string.IsNullOrEmpty(task.GoogleSheetsUrl))
+        {
+            var sheetId = _sheets.ExtractSpreadsheetId(task.GoogleSheetsUrl);
+            if (!string.IsNullOrEmpty(sheetId))
+            {
+                try
+                {
+                    var (total, ok, notOk, belum) = await _sheets.ReadSheetProgressAsync(sheetId, "");
+                    var percent = total > 0 ? Math.Round((double)ok / total * 100, 2) : 0;
+
+                    if (task.Progress == null)
+                    {
+                        task.Progress = new TestingProgress
+                        {
+                            TestingTaskId = task.Id,
+                            SubModuleCode = task.SubModuleCode,
+                            TotalTestCase = total,
+                            OkCount = ok,
+                            NotOkCount = notOk,
+                            BelumDitestCount = belum,
+                            ProgressPercent = percent,
+                            LastSyncAt = DateTime.Now
+                        };
+                        _db.TestingProgresses.Add(task.Progress);
+                    }
+                    else
+                    {
+                        task.Progress.TotalTestCase = total;
+                        task.Progress.OkCount = ok;
+                        task.Progress.NotOkCount = notOk;
+                        task.Progress.BelumDitestCount = belum;
+                        task.Progress.ProgressPercent = percent;
+                        task.Progress.LastSyncAt = DateTime.Now;
+                        task.Progress.LastErrorMessage = null;
+                    }
+                    await _db.SaveChangesAsync();
+                }
+                catch (Exception)
+                {
+                    // Ignore background sync errors so it still loads the page
+                }
+            }
+        }
+
         return View(task);
     }
 
@@ -199,6 +202,41 @@ public class TestingTaskController : Controller
                 TempData["Error"] = "Gagal sync: " + ex.Message;
             }
         }
+        return RedirectToAction(nameof(Detail), new { id = task.Id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Publish(int id)
+    {
+        var task = await _db.TestingTasks.Include(t => t.AssignedTo).FirstOrDefaultAsync(t => t.Id == id);
+        if (task == null) return NotFound();
+
+        task.ReadyStatus = "ReadyToTest";
+        task.ReadyAt = DateTime.Now;
+        await _db.SaveChangesAsync();
+
+        if (task.AssignedToId != null)
+        {
+            await _notif.CreateAsync(
+                task.AssignedToId,
+                $"Tugas Siap Dites: {task.Title} ({task.SubModuleCode})",
+                $"/TestingTask/Detail/{task.Id}"
+            );
+        }
+        else 
+        {
+            var interns = await _userManager.GetUsersInRoleAsync("Intern");
+            foreach(var intern in interns.Where(i => i.IsActive))
+            {
+                await _notif.CreateAsync(
+                    intern.Id,
+                    $"Tugas Siap Dites: {task.Title} ({task.SubModuleCode})",
+                    $"/TestingTask/Detail/{task.Id}"
+                );
+            }
+        }
+
+        TempData["Success"] = "Modul berhasil di-publish dan notifikasi telah dikirim ke pemagang.";
         return RedirectToAction(nameof(Detail), new { id = task.Id });
     }
 }

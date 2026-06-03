@@ -33,25 +33,21 @@ public class DashboardController : Controller
         
         var internIds = interns.Select(i => i.Id).ToList();
 
-        var tasks = await _context.Tasks
+        var tasks = await _context.TestingTasks
+            .Include(t => t.Progress)
             .Where(t => t.AssignedToId != null && internIds.Contains(t.AssignedToId))
             .ToListAsync();
             
-        var reports = await _context.InternReports
-            .Where(r => internIds.Contains(r.InternId) && !r.IsRead)
-            .ToListAsync();
 
         var summary = new DashboardSummaryViewModel
         {
             TotalInterns = interns.Count,
-            TotalCompletedTasks = tasks.Count(t => t.Status == Models.TaskStatus.Done),
-            UnreadReports = reports.Count,
+            TotalCompletedTasks = tasks.Count(t => t.Progress != null && t.Progress.ProgressPercent >= 100),
             Interns = interns.Select(i => {
                 var userTasks = tasks.Where(t => t.AssignedToId == i.Id).ToList();
-                var completedUserTasks = userTasks.Count(t => t.Status == Models.TaskStatus.Done);
+                var completedUserTasks = userTasks.Count(t => t.Progress != null && t.Progress.ProgressPercent >= 100);
                 var totalUserTasks = userTasks.Count;
-                var unreadUserReports = reports.Count(r => r.InternId == i.Id);
-                
+
                 return new InternDashboardItemViewModel
                 {
                     InternId = i.Id,
@@ -60,7 +56,6 @@ public class DashboardController : Controller
                     TotalTasks = totalUserTasks,
                     CompletedTasks = completedUserTasks,
                     ProgressPercentage = totalUserTasks == 0 ? 0 : (double)completedUserTasks / totalUserTasks * 100,
-                    UnreadReports = unreadUserReports,
                     IsActive = i.IsActive
                 };
             }).ToList()
@@ -108,13 +103,14 @@ public class DashboardController : Controller
         var interns = await internsQuery.ToListAsync();
         var internIds = interns.Select(i => i.Id).ToList();
 
-        var tasks = await _context.Tasks
+        var tasks = await _context.TestingTasks
+            .Include(t => t.Progress)
             .Where(t => t.AssignedToId != null && internIds.Contains(t.AssignedToId))
             .ToListAsync();
 
         var progressList = interns.Select(i => {
             var userTasks = tasks.Where(t => t.AssignedToId == i.Id).ToList();
-            var completed = userTasks.Count(t => t.Status == Models.TaskStatus.Done);
+            var completed = userTasks.Count(t => t.Progress != null && t.Progress.ProgressPercent >= 100);
             return new InternProgressViewModel
             {
                 InternId = i.Id,

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -31,45 +31,35 @@ public class HomeController : Controller
         var userId = _userManager.GetUserId(User)!;
         var isAdmin = User.IsInRole("Admin");
 
-        IQueryable<InternTask> tasksQuery = isAdmin
-            ? _db.Tasks
-            : _db.Tasks.Where(t => t.AssignedToId == userId);
+        IQueryable<TestingTask> tasksQuery = isAdmin
+            ? _db.TestingTasks.Include(t => t.Progress).Where(t => t.ReadyStatus != "Pending")
+            : _db.TestingTasks.Include(t => t.Progress).Where(t => t.ReadyStatus != "Pending" && (t.AssignedToId == userId || t.AssignedToId == null));
 
         var tasks = await tasksQuery.ToListAsync();
 
-        ViewBag.TodoCount = tasks.Count(t => t.Status == Models.TaskStatus.Todo);
-        ViewBag.OnProgressCount = tasks.Count(t => t.Status == Models.TaskStatus.OnProgress);
-        ViewBag.DoneCount = tasks.Count(t => t.Status == Models.TaskStatus.Done);
-        ViewBag.NeedsReviewCount = tasks.Count(t => t.Status == Models.TaskStatus.NeedsReview);
-        ViewBag.RevisionCount = tasks.Count(t => t.Status == Models.TaskStatus.Revision);
+        ViewBag.TodoCount = tasks.Count(t => t.Progress == null || t.Progress.ProgressPercent == 0);
+        ViewBag.OnProgressCount = tasks.Count(t => t.Progress != null && t.Progress.ProgressPercent > 0 && t.Progress.ProgressPercent < 100);
+        ViewBag.DoneCount = tasks.Count(t => t.Progress != null && t.Progress.ProgressPercent >= 100);
+        ViewBag.NeedsReviewCount = 0;
+        ViewBag.RevisionCount = 0;
 
         ViewBag.UnreadNotifications = await _db.Notifications
             .CountAsync(n => n.UserId == userId && !n.IsRead);
 
-        ViewBag.RecentTasks = await tasksQuery
-            .Include(t => t.AssignedTo)
-            .OrderByDescending(t => t.CreatedAt)
-            .Take(5)
-            .ToListAsync();
+        ViewBag.RecentTasks = tasks.OrderByDescending(t => t.CreatedAt).Take(5).ToList();
 
-        ViewBag.UpcomingDeadlines = await tasksQuery
-            .Include(t => t.AssignedTo)
-            .Where(t => t.Status != Models.TaskStatus.Done && t.Deadline >= DateTime.Today)
+        ViewBag.UpcomingDeadlines = tasks
+            .Where(t => (t.Progress == null || t.Progress.ProgressPercent < 100) && t.Deadline >= DateTime.Today)
             .OrderBy(t => t.Deadline)
             .Take(5)
-            .ToListAsync();
+            .ToList();
 
         if (isAdmin)
         {
             ViewBag.TotalInterns = await _db.Users.CountAsync(u => u.Role == "Intern" && u.IsActive);
             ViewBag.TotalDocuments = await _db.Documents.CountAsync();
             ViewBag.ActiveAnnouncements = await _db.Announcements.CountAsync(a => !a.IsArchived);
-            ViewBag.TasksNeedingReview = await _db.Tasks
-                .Include(t => t.AssignedTo)
-                .Where(t => t.Status == Models.TaskStatus.NeedsReview)
-                .OrderByDescending(t => t.CreatedAt)
-                .Take(5)
-                .ToListAsync();
+            ViewBag.TasksNeedingReview = new List<TestingTask>(); // Hide Review since it's testing focus
         }
         else
         {
@@ -77,10 +67,10 @@ public class HomeController : Controller
             ViewBag.UserFullName = user?.FullName ?? User.Identity?.Name;
             ViewBag.UnreadAnnouncements = await _db.Announcements
                 .CountAsync(a => !a.IsArchived && !_db.AnnouncementReads.Any(r => r.AnnouncementId == a.Id && r.UserId == userId));
-            ViewBag.NearestDeadline = await _db.Tasks
-                .Where(t => t.AssignedToId == userId && t.Status != Models.TaskStatus.Done && t.Deadline >= DateTime.Today)
+            ViewBag.NearestDeadline = tasks
+                .Where(t => (t.Progress == null || t.Progress.ProgressPercent < 100) && t.Deadline >= DateTime.Today)
                 .OrderBy(t => t.Deadline)
-                .FirstOrDefaultAsync();
+                .FirstOrDefault();
         }
 
         return View();

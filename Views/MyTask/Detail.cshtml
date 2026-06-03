@@ -1,101 +1,365 @@
 @model TestCaseMS.Models.TestingTask
 @{
     ViewData["Title"] = "Kerjakan Tugas Testing";
+
+    // Build embed URL di server-side agar tidak bisa salah di JS
+    var docsEmbedUrl = string.Empty;
+    if (!string.IsNullOrEmpty(Model.GoogleDocsUrl))
+    {
+        var d = Model.GoogleDocsUrl;
+        docsEmbedUrl = d.Contains("docs.google.com/document")
+            ? System.Text.RegularExpressions.Regex.Replace(d, @"/edit.*$|/pub.*$", "/preview")
+            : d.Contains("docs.google.com/spreadsheets")
+            ? System.Text.RegularExpressions.Regex.Replace(d, @"/edit.*$", "/preview")
+            : d.Contains("docs.google.com/presentation")
+            ? System.Text.RegularExpressions.Regex.Replace(d, @"/edit.*$", "/preview")
+            : d.Contains("drive.google.com/file")
+            ? System.Text.RegularExpressions.Regex.Replace(d, @"/view.*$|/edit.*$", "/preview")
+            : d;
+    }
+
+    string BarColor(double p) => p >= 100 ? "bg-green-500" : p >= 70 ? "bg-blue-500" : p >= 30 ? "bg-yellow-400" : "bg-red-400";
+    string ReadyBadge(string s) => s switch {
+        "ReadyToTest" => "bg-green-100 text-green-700",
+        "InProgress"  => "bg-blue-100 text-blue-700",
+        "Done"        => "bg-emerald-100 text-emerald-700",
+        _             => "bg-slate-100 text-slate-500"
+    };
+    string ReadyLabel(string s) => s switch {
+        "ReadyToTest" => "✅ Siap Ditest",
+        "InProgress"  => "🔵 Sedang Ditest",
+        "Done"        => "🏁 Selesai",
+        _             => "⏳ Pending"
+    };
 }
 
-<div class="mb-6 flex justify-between items-center">
+<div class="mb-5 flex items-center justify-between gap-4">
     <div>
-        <h1 class="text-2xl font-bold text-slate-800 dark:text-white">Kerjakan Tugas Testing</h1>
-        <p class="text-sm text-slate-600 dark:text-slate-400">@Model.Title</p>
+        <div class="flex items-center gap-2 mb-1">
+            <a asp-action="Index" class="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+            <h1 class="text-xl font-bold text-slate-800">@Model.Title</h1>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full @ReadyBadge(Model.ReadyStatus)">@ReadyLabel(Model.ReadyStatus)</span>
+        </div>
+        <p class="text-sm text-slate-500 ml-7">📂 Sub-Modul: <strong>@Model.SubModuleCode</strong>
+            @if (Model.PIC != null) { <span class="ml-2">· PIC: <strong>@(Model.PIC.FullName ?? Model.PIC.UserName)</strong></span> }
+        </p>
     </div>
-    <a asp-action="Index" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all flex items-center gap-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-        Kembali
-    </a>
+    <div class="flex items-center gap-2 shrink-0">
+        @* Tombol sync manual *@
+        <button onclick="syncNow()" id="syncBtn"
+                class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:border-blue-400 text-slate-600 hover:text-blue-700 font-semibold py-2 px-3 rounded-xl text-sm transition shadow-sm">
+            <svg id="syncIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            Refresh Data
+        </button>
+    </div>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2 space-y-6">
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-8">
-            <div class="flex items-center gap-4 mb-8">
-                <div class="w-16 h-16 bg-green-50 rounded-2xl flex items-center justify-center shrink-0 border border-green-100">
-                    <svg class="w-8 h-8 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-                </div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+    @* ── KIRI: Instruksi + Links ──────────────────────────────────────────── *@
+    <div class="lg:col-span-2 space-y-5">
+
+        @* Status Ready notif *@
+        @if (Model.ReadyStatus == "ReadyToTest")
+        {
+            <div class="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-start gap-3">
+                <span class="text-2xl shrink-0">✅</span>
                 <div>
-                    <span class="inline-block px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] font-bold tracking-wider rounded uppercase mb-1">Sub-Modul: @Model.SubModuleCode</span>
-                    <h2 class="text-xl font-bold text-slate-800">Test Script: @Model.Title</h2>
+                    <p class="font-bold text-green-800 text-sm">Fitur ini sudah siap untuk ditest!</p>
+                    <p class="text-xs text-green-600 mt-0.5">PIC menandai modul ini siap. Silakan mulai pengujian.</p>
                 </div>
             </div>
+        }
 
-            <div class="bg-blue-50 border border-blue-100 rounded-xl p-5 mb-8">
-                <h3 class="text-sm font-bold text-blue-800 mb-2 flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    Cara Mengerjakan:
-                </h3>
-                <ol class="list-decimal list-inside text-sm text-blue-700 space-y-1 ml-1">
-                    <li>Buka link Google Sheets di bawah ini.</li>
-                    <li>Cari baris dengan Test Case yang sesuai dengan bagian Anda.</li>
-                    <li>Lakukan pengujian di aplikasi berdasarkan skenario.</li>
-                    <li>Isi kolom status dengan <strong>OK</strong> atau <strong>NOT OK</strong> di Google Sheets tersebut.</li>
-                    <li>Sistem akan otomatis merekam progress Anda setiap 30 menit.</li>
-                </ol>
-            </div>
-
-            <div class="mb-8">
-                <a href="@Model.GoogleSheetsUrl" target="_blank" class="w-full flex items-center justify-center gap-3 bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-md hover:shadow-lg transition-all text-lg">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                    Buka Google Sheets & Kerjakan
-                </a>
-            </div>
-
-            @if (!string.IsNullOrEmpty(Model.Instructions))
-            {
-                <div>
-                    <p class="text-slate-400 font-bold uppercase text-[10px] tracking-wider mb-2">Instruksi Khusus dari Pembimbing</p>
-                    <div class="bg-slate-50 p-4 rounded-xl text-slate-700 text-sm whitespace-pre-wrap border border-slate-100">@Model.Instructions</div>
-                </div>
-            }
-        </div>
-    </div>
-
-    <div class="space-y-6">
+        @* Cara mengerjakan *@
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
-            <h2 class="text-lg font-bold text-slate-800 mb-6">Informasi & Progress</h2>
-
-            <div class="space-y-4 mb-6">
-                <div class="flex justify-between items-center pb-4 border-b border-slate-50">
-                    <span class="text-sm text-slate-500">Deadline</span>
-                    <span class="text-sm font-bold text-slate-800">@Model.Deadline.ToString("dd MMMM yyyy")</span>
-                </div>
-            </div>
-
-            <div class="mb-2">
-                <div class="flex justify-between items-end mb-2">
-                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Progress</span>
-                    <span class="text-2xl font-black text-slate-800">@(Model.Progress?.ProgressPercent ?? 0)%</span>
-                </div>
-                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden mb-2">
-                    <div class="bg-blue-500 h-3 rounded-full transition-all duration-1000" style="width: @(Model.Progress?.ProgressPercent ?? 0)%"></div>
-                </div>
-                @if (Model.Progress != null)
+            <h2 class="font-bold text-slate-800 mb-4 text-base">📋 Cara Mengerjakan</h2>
+            <ol class="list-decimal list-inside text-sm text-slate-600 space-y-2 ml-1">
+                <li>Buka <strong>Google Sheets</strong> di bawah untuk mengisi hasil testing.</li>
+                <li>Isi kolom status dengan <strong class="text-green-700">OK</strong> atau <strong class="text-red-600">NOT OK</strong>.</li>
+                <li>Data progress diperbarui otomatis dari Sheets secara real-time.</li>
+                @if (!string.IsNullOrEmpty(Model.GoogleDocsUrl))
                 {
-                    <p class="text-[10px] text-slate-400 text-right">Data terakhir diambil: @Model.Progress.LastSyncAt.ToString("HH:mm")</p>
+                    <li>Lihat <strong>Dokumen Test Case</strong> untuk panduan skenario pengujian.</li>
                 }
+            </ol>
+        </div>
+
+        @* Tombol Google Sheets — buka tab baru, JANGAN embed *@
+        <a href="@Model.GoogleSheetsUrl" target="_blank" rel="noopener"
+           class="flex items-center justify-center gap-3 bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-6 rounded-2xl shadow-md hover:shadow-lg transition-all text-base w-full">
+            <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+            </svg>
+            Buka Google Sheets &amp; Kerjakan
+            <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+            </svg>
+        </a>
+
+        @* Tombol Docs — embed di modal, bukan buka Sheets *@
+        @if (!string.IsNullOrEmpty(Model.GoogleDocsUrl))
+        {
+            <button onclick="openDocsEmbed()"
+                    class="flex items-center justify-center gap-3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-6 rounded-2xl shadow-md hover:shadow-lg transition-all text-sm w-full">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                Lihat Dokumen Test Case
+            </button>
+        }
+
+        @* Instruksi khusus *@
+        @if (!string.IsNullOrEmpty(Model.Instructions))
+        {
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                <p class="text-slate-400 font-bold uppercase text-[10px] tracking-wider mb-2">Instruksi Khusus</p>
+                <div class="bg-slate-50 p-4 rounded-xl text-slate-700 text-sm whitespace-pre-wrap border border-slate-100">@Model.Instructions</div>
+            </div>
+        }
+    </div>
+
+    @* ── KANAN: Progress real-time ────────────────────────────────────────── *@
+    <div class="space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+
+            @* LIVE badge *@
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-bold text-slate-800 text-base">Progress</h2>
+                <span id="liveBadge" class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">
+                    <span class="w-2 h-2 rounded-full bg-slate-400 animate-pulse inline-block"></span>
+                    Connecting...
+                </span>
             </div>
 
-            @if (Model.Progress != null)
-            {
-                <div class="grid grid-cols-2 gap-3 mt-6">
-                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        <p class="text-[10px] font-bold text-slate-400 uppercase">Total Case</p>
-                        <p class="text-lg font-bold text-slate-800">@Model.Progress.TotalTestCase</p>
-                    </div>
-                    <div class="bg-green-50 p-3 rounded-xl border border-green-100">
-                        <p class="text-[10px] font-bold text-green-600 uppercase">Selesai (OK)</p>
-                        <p class="text-lg font-bold text-green-700">@Model.Progress.OkCount</p>
-                    </div>
+            @* Progress bar *@
+            <div class="mb-1">
+                <div class="flex justify-between items-end mb-1.5">
+                    <span class="text-xs text-slate-400 font-medium">Progress</span>
+                    <span id="pctDisplay" class="text-3xl font-black text-slate-800">@(Model.Progress?.ProgressPercent ?? 0)%</span>
                 </div>
-            }
+                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                    <div id="pctBar" class="h-3 rounded-full transition-all duration-700 @BarColor(Model.Progress?.ProgressPercent ?? 0)"
+                         style="width:@(Model.Progress?.ProgressPercent ?? 0)%"></div>
+                </div>
+                <div class="flex items-center justify-between mt-1.5">
+                    <span class="text-[11px] text-slate-400">Last sync: <span id="lastSyncTime">@(Model.Progress?.LastSyncAt.ToString("HH:mm:ss") ?? "--:--:--")</span></span>
+                    <span id="syncStatus" class="text-[11px] text-slate-400"></span>
+                </div>
+            </div>
+
+            @* Stat cards *@
+            <div class="grid grid-cols-2 gap-2.5 mt-5">
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Total Case</p>
+                    <p id="statTotal" class="text-xl font-black text-slate-800">@(Model.Progress?.TotalTestCase ?? 0)</p>
+                </div>
+                <div class="bg-green-50 rounded-xl p-3 border border-green-100">
+                    <p class="text-[10px] font-bold text-green-600 uppercase">OK</p>
+                    <p id="statOk" class="text-xl font-black text-green-700">@(Model.Progress?.OkCount ?? 0)</p>
+                </div>
+                <div class="bg-red-50 rounded-xl p-3 border border-red-100">
+                    <p class="text-[10px] font-bold text-red-500 uppercase">NOT OK</p>
+                    <p id="statNotOk" class="text-xl font-black text-red-600">@(Model.Progress?.NotOkCount ?? 0)</p>
+                </div>
+                <div class="bg-yellow-50 rounded-xl p-3 border border-yellow-100">
+                    <p class="text-[10px] font-bold text-yellow-600 uppercase">Belum</p>
+                    <p id="statBelum" class="text-xl font-black text-yellow-700">@(Model.Progress?.BelumDitestCount ?? 0)</p>
+                </div>
+            </div>
+
+            @* Deadline *@
+            <div class="mt-4 pt-4 border-t border-slate-50 flex justify-between items-center text-sm">
+                <span class="text-slate-400">Deadline</span>
+                <span class="font-bold text-slate-700
+                    @(Model.Deadline < DateTime.Now ? "text-red-600" : "")">
+                    @Model.Deadline.ToString("dd MMM yyyy")
+                </span>
+            </div>
         </div>
+
+        @* Link ke Issue Log *@
+        <a asp-controller="IssueLog" asp-action="Index" asp-route-taskId="@Model.Id"
+           class="flex items-center justify-center gap-2 w-full py-3 bg-white border border-slate-200 hover:border-red-300 hover:bg-red-50 text-slate-600 hover:text-red-600 font-semibold rounded-2xl text-sm transition shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Issue Log / Bug Report
+        </a>
     </div>
 </div>
+
+@* ── DOCS EMBED MODAL ────────────────────────────────────────────────────── *@
+@if (!string.IsNullOrEmpty(Model.GoogleDocsUrl))
+{
+    <div id="docsModal" class="fixed inset-0 z-50 flex items-center justify-center p-3 hidden">
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeDocsModal()"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[88vh] flex flex-col z-10">
+            <div class="flex items-center justify-between px-5 py-3 border-b border-slate-100 shrink-0">
+                <div>
+                    <p class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Dokumen Test Case</p>
+                    <h3 class="font-bold text-slate-800 text-sm">@Model.SubModuleCode — @Model.Title</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="@Model.GoogleDocsUrl" target="_blank" rel="noopener"
+                       class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                        </svg>
+                        Buka Tab Baru
+                    </a>
+                    <button onclick="closeDocsModal()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 relative min-h-0">
+                <div id="docsLoader" class="absolute inset-0 flex items-center justify-center bg-white">
+                    <div class="text-center">
+                        <svg class="w-8 h-8 text-slate-200 animate-spin mx-auto mb-2" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                        </svg>
+                        <p class="text-sm text-slate-400">Memuat dokumen...</p>
+                    </div>
+                </div>
+                @* Embed URL sudah dibangun di server-side — tidak ada risiko salah URL *@
+                <iframe src="@docsEmbedUrl"
+                        class="w-full h-full rounded-b-2xl border-0"
+                        onload="document.getElementById('docsLoader').style.display='none'"></iframe>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+const TASK_ID   = @Model.Id;
+const POLL_MS   = 30000; // poll setiap 30 detik
+let   pollTimer = null;
+let   isSyncing = false;
+
+// \u2500\u2500 Real-time polling \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+async function fetchProgress() {
+    if (isSyncing) return;
+    isSyncing = true;
+    setLiveBadge('syncing');
+
+    try {
+        const res  = await fetch(`/MyTask/GetProgress?id=${TASK_ID}`);
+        const data = await res.json();
+
+        if (data.ok) {
+            updateUI(data);
+            setLiveBadge('live');
+        } else {
+            setLiveBadge('error', data.message);
+        }
+    } catch (e) {
+        setLiveBadge('error', e.message);
+    } finally {
+        isSyncing = false;
+    }
+}
+
+function updateUI(d) {
+    // Progress bar
+    const pct = d.pct ?? 0;
+    const bar = document.getElementById('pctBar');
+    if (bar) {
+        bar.style.width = pct + '%';
+        // Update bar color
+        bar.className = bar.className.replace(/bg-\w+-\d+/, '');
+        const col = pct >= 100 ? 'bg-green-500' : pct >= 70 ? 'bg-blue-500' : pct >= 30 ? 'bg-yellow-400' : 'bg-red-400';
+        bar.classList.add(col);
+    }
+
+    // Angka — animate sedikit saat update
+    const els = {
+        pctDisplay : pct + '%',
+        statTotal  : d.total   ?? 0,
+        statOk     : d.okCount ?? 0,
+        statNotOk  : d.notOk  ?? 0,
+        statBelum  : d.belum  ?? 0,
+    };
+    for (const [id, val] of Object.entries(els)) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.textContent != String(val)) {
+            el.classList.add('scale-110', 'text-blue-600');
+            el.textContent = val;
+            setTimeout(() => el.classList.remove('scale-110', 'text-blue-600'), 500);
+        }
+    }
+
+    // Timestamp
+    const ts = document.getElementById('lastSyncTime');
+    if (ts) ts.textContent = d.lastSync ?? new Date().toLocaleTimeString('id-ID');
+}
+
+function setLiveBadge(state, msg) {
+    const badge = document.getElementById('liveBadge');
+    const status = document.getElementById('syncStatus');
+    if (!badge) return;
+    const cfg = {
+        live    : { cls: 'bg-green-100 text-green-700', dot: 'bg-green-500', label: 'LIVE' },
+        syncing : { cls: 'bg-blue-100 text-blue-600',   dot: 'bg-blue-400',  label: 'Syncing...' },
+        error   : { cls: 'bg-red-100 text-red-500',     dot: 'bg-red-400',   label: 'Error' },
+    }[state] ?? { cls: 'bg-slate-100 text-slate-500', dot: 'bg-slate-400', label: '...' };
+
+    badge.className = `inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full ${cfg.cls}`;
+    badge.innerHTML = `<span class="w-2 h-2 rounded-full ${cfg.dot} animate-pulse inline-block"></span>${cfg.label}`;
+    if (status) status.textContent = state === 'error' ? (msg ?? '') : '';
+}
+
+function syncNow() {
+    clearInterval(pollTimer);
+    fetchProgress().finally(() => {
+        pollTimer = setInterval(fetchProgress, POLL_MS);
+    });
+    // Spin icon
+    const icon = document.getElementById('syncIcon');
+    if (icon) {
+        icon.classList.add('animate-spin');
+        setTimeout(() => icon.classList.remove('animate-spin'), 1200);
+    }
+}
+
+// \u2500\u2500 Docs modal \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+function openDocsEmbed() {
+    const modal = document.getElementById('docsModal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+}
+function closeDocsModal() {
+    const modal = document.getElementById('docsModal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+}
+
+// \u2500\u2500 Init \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+document.addEventListener('DOMContentLoaded', () => {
+    // Fetch sekali saat buka halaman
+    fetchProgress();
+    // Lalu poll tiap 30 detik
+    pollTimer = setInterval(fetchProgress, POLL_MS);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDocsModal(); });
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        clearInterval(pollTimer);
+    } else {
+        fetchProgress();
+        pollTimer = setInterval(fetchProgress, POLL_MS);
+    }
+});
+</script>
+}

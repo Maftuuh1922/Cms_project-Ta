@@ -62,21 +62,41 @@ public class GoogleSheetsService
 
             int total = 0, ok = 0, notOk = 0, belum = 0;
 
-            if (response.Values != null)
+            if (response.Values != null && response.Values.Count > 0)
             {
-                foreach (var row in response.Values)
+                var headerRow = response.Values[0];
+                int statusColIndex = 5; // Default Column F
+
+                // Auto-detect kolom status dari header (Baris 1)
+                for (int i = 0; i < headerRow.Count; i++)
                 {
-                    total++; // Count every row as a test case
-                    if (row.Count > 8)
+                    var header = headerRow[i].ToString()?.ToLowerInvariant() ?? "";
+                    if (header.Contains("status") || header.Contains("hasil") || header.Contains("result") || header.Contains("check"))
                     {
-                        var status = row[8].ToString()?.Trim().ToUpperInvariant() ?? "";
-                        if (status == "OK") ok++;
-                        else if (status == "NOT OK") notOk++;
+                        statusColIndex = i;
+                        break;
+                    }
+                }
+
+                // Mulai dari baris 2 (index 1) untuk menghitung data
+                for (int r = 1; r < response.Values.Count; r++)
+                {
+                    var row = response.Values[r];
+                    
+                    // Skip jika baris benar-benar kosong (tidak ada title/skenario di kolom awal)
+                    if (row.Count == 0 || (row.Count > 1 && string.IsNullOrWhiteSpace(row[1].ToString()))) continue;
+
+                    total++; // Count as a test case
+                    if (row.Count > statusColIndex)
+                    {
+                        var status = row[statusColIndex].ToString()?.Trim().ToUpperInvariant() ?? "";
+                        if (status == "OK" || status == "OKE" || status == "TRUE" || status == "BENAR" || status == "PASS") ok++;
+                        else if (status == "NOT OK" || status == "NOT OKE" || status == "FALSE" || status == "SALAH" || status == "FAIL" || status == "FAILED") notOk++;
                         else belum++;
                     }
                     else
                     {
-                        belum++; // If column I doesn't exist yet, it's not tested
+                        belum++; // If column doesn't exist yet, it's not tested
                     }
                 }
             }
