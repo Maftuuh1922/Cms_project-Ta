@@ -1,0 +1,215 @@
+@model TestCaseMS.Models.IssueLog
+@{
+    ViewData["Title"] = "Laporkan Temuan BUG Baru";
+    var task = ViewBag.Task as TestCaseMS.Models.TestingTask;
+    var tasks = ViewBag.Tasks as IEnumerable<TestCaseMS.Models.TestingTask> ?? Enumerable.Empty<TestCaseMS.Models.TestingTask>();
+    var users = ViewBag.Users as IEnumerable<TestCaseMS.Models.ApplicationUser> ?? Enumerable.Empty<TestCaseMS.Models.ApplicationUser>();
+}
+
+<div class="max-w-4xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="border-b border-slate-100 pb-5">
+        <h1 class="text-xl font-bold text-slate-800 tracking-tight">Laporkan Temuan BUG Baru</h1>
+        <p class="text-slate-500 text-xs mt-1">Gunakan formulir ini untuk mencatat bug atau kendala pengujian agar dapat dipantau oleh PIC Pembimbing.</p>
+    </div>
+
+    <!-- Form -->
+    <form asp-action="Create" method="post" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="text-red-500 text-xs col-span-full"></div>
+
+        <!-- Left Column: Settings -->
+        <div class="space-y-5 md:col-span-1">
+            <div class="bg-white rounded-xl border border-slate-200/60 shadow-sm p-5 space-y-4">
+                <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider border-b border-slate-50 pb-2">Pengaturan Laporan</h3>
+
+                <!-- Modul / Task -->
+                <div class="space-y-1">
+                    <label class="block text-xs font-semibold text-slate-500">Modul Pengujian <span class="text-rose-500">*</span></label>
+                    @if (task != null) {
+                        <input type="hidden" asp-for="TestingTaskId" id="testingTaskId" value="@task.Id" />
+                        <div class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">
+                            [@task.SubModuleCode] @task.Title
+                        </div>
+                    } else {
+                        <input type="text" id="testingTaskSearch" list="taskList" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white transition-all" placeholder="Ketik untuk mencari modul..." required />
+                        <datalist id="taskList">
+                            @foreach (var t in tasks) {
+                                <option value="[@t.SubModuleCode] @t.Title" data-id="@t.Id" data-pic-id="@t.PICId"></option>
+                            }
+                        </datalist>
+                        <input type="hidden" asp-for="TestingTaskId" id="testingTaskId" required />
+                    }
+                    <span asp-validation-for="TestingTaskId" class="text-red-500 text-[10px]"></span>
+                </div>
+
+                <!-- Pada Menu Apa -->
+                <div class="space-y-1">
+                    <label class="block text-xs font-semibold text-slate-500">Pada Menu Apa <span class="text-rose-500">*</span></label>
+                    <input type="text" asp-for="MenuName" placeholder="Contoh: Pengaturan, Transaksi, Dashboard" class="px-3 py-2 w-full text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white transition-all" required />
+                    <span asp-validation-for="MenuName" class="text-red-500 text-[10px]"></span>
+                </div>
+
+                <!-- Tipe Laporan -->
+                <div class="space-y-1">
+                    <label class="block text-xs font-semibold text-slate-500">Tipe Laporan</label>
+                    <select asp-for="IssueType" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white transition-all">
+                        <option value="Bug">Bug / Error</option>
+                        <option value="Enhancement">Enhancement / Usulan</option>
+                        <option value="Question">Pertanyaan</option>
+                        <option value="DataIssue">Data Issue</option>
+                        <option value="PerformanceIssue">Masalah Performa</option>
+                    </select>
+                    <span asp-validation-for="IssueType" class="text-red-500 text-[10px]"></span>
+                </div>
+
+
+
+                <!-- PIC Developer -->
+                <div class="space-y-1">
+                    <label class="block text-xs font-semibold text-slate-500">Tugaskan ke PIC</label>
+                    <select asp-for="AssignedToId" id="assignedToSelect" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white transition-all" required>
+                        <option value="">-- Pilih PIC Developer --</option>
+                        @foreach (var u in users) {
+                            <option value="@u.Id">@u.FullName (@u.UserName)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="AssignedToId" class="text-red-500 text-[10px]"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Content Details -->
+        <div class="space-y-5 md:col-span-2">
+            <div class="bg-white rounded-xl border border-slate-200/60 shadow-sm p-5 space-y-4">
+                <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider border-b border-slate-50 pb-2">Detail Temuan</h3>
+
+                <!-- Deskripsi Temuan Bug -->
+                <div class="space-y-1">
+                    <label class="block text-xs font-semibold text-slate-500">Temuan Bug / Deskripsi Bug <span class="text-rose-500">*</span></label>
+                    <textarea asp-for="Title" rows="3" placeholder="Jelaskan detail bug, error message yang muncul, dsb..." class="px-3 py-2 w-full text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white transition-all" required maxlength="300"></textarea>
+                    <span asp-validation-for="Title" class="text-red-500 text-[10px]"></span>
+                </div>
+
+
+
+                <!-- Expected vs Actual -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="block text-xs font-semibold text-slate-500">Hasil yang Diharapkan (Expected Result)</label>
+                        <textarea asp-for="ExpectedResult" rows="2" placeholder="Sistem harusnya..." class="px-3 py-2 w-full text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white transition-all"></textarea>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-xs font-semibold text-slate-500">Hasil Aktual (Actual Result)</label>
+                        <textarea asp-for="ActualResult" rows="2" placeholder="Namun sistem malah..." class="px-3 py-2 w-full text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:bg-white transition-all"></textarea>
+                    </div>
+                </div>
+
+                <!-- Screenshot Upload -->
+                <div class="space-y-1">
+                    <label class="block text-xs font-semibold text-slate-500">Lampiran Screenshot / Bukti Visual (Maks 20MB)</label>
+                    <input type="file" id="screensInput" name="screens" multiple accept="image/*" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
+                    <p class="text-[9px] text-slate-400 mt-1">Anda bisa memilih beberapa file sekaligus (format PNG, JPG, WebP), atau langsung <strong>Copy & Paste gambar</strong> di mana saja pada halaman ini!</p>
+                    <div id="pasted-images-preview" class="flex flex-wrap gap-2 mt-2"></div>
+                </div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="flex gap-3 justify-end">
+                <a asp-action="Index" asp-route-taskId="@task?.Id" class="px-5 py-2.5 bg-slate-100 text-slate-600 text-xs font-semibold rounded-lg hover:bg-slate-200 transition-colors">Batal</a>
+                <button type="submit" class="px-6 py-2.5 bg-rose-600 text-white text-xs font-semibold rounded-lg hover:bg-rose-700 shadow shadow-rose-500/20 transition-all">Kirim Laporan Bug</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // 1. Searchable Datalist Logic
+            var searchInput = document.getElementById("testingTaskSearch");
+            if (searchInput) {
+                searchInput.addEventListener("input", function () {
+                    var val = this.value;
+                    var list = document.getElementById("taskList");
+                    var opts = list ? list.options : [];
+                    var found = false;
+                    for (var i = 0; i < opts.length; i++) {
+                        if (opts[i].value === val) {
+                            var id = opts[i].getAttribute("data-id");
+                            var picId = opts[i].getAttribute("data-pic-id");
+                            document.getElementById("testingTaskId").value = id;
+                            if (picId) {
+                                document.getElementById("assignedToSelect").value = picId;
+                            }
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        document.getElementById("testingTaskId").value = "";
+                    }
+                });
+            }
+
+            // 2. Paste Screenshot & Preview Logic
+            var fileInput = document.getElementById('screensInput');
+            var previewContainer = document.getElementById('pasted-images-preview');
+
+            function updatePreview() {
+                previewContainer.innerHTML = '';
+                if (!fileInput.files) return;
+                for (var i = 0; i < fileInput.files.length; i++) {
+                    (function(file) {
+                        var reader = new FileReader();
+                        reader.onload = function(e) {
+                            var div = document.createElement('div');
+                            div.className = 'relative w-20 h-20 border border-slate-200 rounded-lg overflow-hidden bg-slate-50 shadow-sm group';
+                            div.innerHTML = `
+                                <img src="${e.target.result}" class="w-full h-full object-cover" />
+                                <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <span class="text-[8px] text-white font-bold truncate max-w-full px-1">${file.name}</span>
+                                </div>
+                            `;
+                            previewContainer.appendChild(div);
+                        }
+                        reader.readAsDataURL(file);
+                    })(fileInput.files[i]);
+                }
+            }
+
+            if (fileInput) {
+                fileInput.addEventListener('change', updatePreview);
+            }
+
+            document.addEventListener("paste", function (e) {
+                var items = (e.clipboardData || e.originalEvent.clipboardData).items;
+                var dt = new DataTransfer();
+                
+                // Keep currently selected files
+                if (fileInput && fileInput.files) {
+                    for (var j = 0; j < fileInput.files.length; j++) {
+                        dt.items.add(fileInput.files[j]);
+                    }
+                }
+
+                var hasImage = false;
+                for (var i = 0; i < items.length; i++) {
+                    if (items[i].type.indexOf("image") === 0) {
+                        var blob = items[i].getAsFile();
+                        if (blob) {
+                            var file = new File([blob], "pasted-image-" + Date.now() + ".png", { type: blob.type });
+                            dt.items.add(file);
+                            hasImage = true;
+                        }
+                    }
+                }
+
+                if (hasImage && fileInput) {
+                    fileInput.files = dt.files;
+                    updatePreview();
+                }
+            });
+        });
+    </script>
+}

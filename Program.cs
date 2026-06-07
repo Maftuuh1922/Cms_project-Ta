@@ -45,6 +45,17 @@ builder.Services.AddScoped<TestCaseMS.Jobs.SyncSheetsProgressJob>();
 builder.Services.AddSignalR();
 builder.Services.AddControllersWithViews();
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowExtension", policy =>
+    {
+        policy.SetIsOriginAllowed(origin => origin.StartsWith("chrome-extension://") || origin.StartsWith("http://localhost"))
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
+
 // Naikkan batas ukuran file upload (default Kestrel ~28.6MB)
 builder.WebHost.ConfigureKestrel(options =>
 {
@@ -63,10 +74,11 @@ else
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
 app.UseRouting();
+app.UseCors("AllowExtension");
 app.UseAuthorization();
 app.MapHub<TestCaseMS.Hubs.TestingProgressHub>("/hubs/testingProgress");
 app.MapStaticAssets();
@@ -92,9 +104,7 @@ RecurringJob.AddOrUpdate<NotificationService>(
     s => s.SendDeadlineRemindersAsync(),
     Cron.Daily(8));
 
-RecurringJob.AddOrUpdate<TestCaseMS.Jobs.SyncSheetsProgressJob>(
-    "sync-google-sheets-progress",
-    job => job.ExecuteAsync(),
-    "*/2 * * * *");
+// Hapus recurring job Google Sheets yang sudah tidak digunakan
+RecurringJob.RemoveIfExists("sync-google-sheets-progress");
 
 app.Run();

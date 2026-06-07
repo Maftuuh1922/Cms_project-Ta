@@ -8,7 +8,7 @@ using TestCaseMS.Services;
 
 namespace TestCaseMS.Controllers;
 
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin,PIC")]
 public class TestingTaskController : Controller
 {
     private readonly ApplicationDbContext _db;
@@ -39,6 +39,7 @@ public class TestingTaskController : Controller
         return View(tasks);
     }
 
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(int? projectId = null)
     {
         ViewBag.Interns   = await _userManager.GetUsersInRoleAsync("Intern");
@@ -49,6 +50,7 @@ public class TestingTaskController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(TestingTask model)
     {
         model.AssignedById  = _userManager.GetUserId(User)!;

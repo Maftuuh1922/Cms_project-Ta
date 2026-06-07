@@ -56,4 +56,53 @@ public class NotificationsController : Controller
         if (n != null) { _db.Notifications.Remove(n); await _db.SaveChangesAsync(); }
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpGet]
+    public async Task<IActionResult> GetUnread()
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId == null) return Json(new { success = false, message = "Unauthorized" });
+
+        var notifications = await _db.Notifications
+            .Where(n => n.UserId == userId && !n.IsRead)
+            .OrderByDescending(n => n.CreatedAt)
+            .Select(n => new {
+                id = n.Id,
+                message = n.Message,
+                link = n.Link,
+                createdAt = n.CreatedAt.ToString("HH:mm")
+            })
+            .ToListAsync();
+
+        return Json(new { success = true, data = notifications });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> MarkReadApi(int id)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId == null) return Json(new { success = false, message = "Unauthorized" });
+
+        var n = await _db.Notifications.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
+        if (n != null)
+        {
+            n.IsRead = true;
+            await _db.SaveChangesAsync();
+            return Json(new { success = true });
+        }
+        return Json(new { success = false, message = "Notification not found" });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> MarkAllReadApi()
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId == null) return Json(new { success = false, message = "Unauthorized" });
+
+        var unread = await _db.Notifications.Where(n => n.UserId == userId && !n.IsRead).ToListAsync();
+        foreach (var n in unread) n.IsRead = true;
+        await _db.SaveChangesAsync();
+
+        return Json(new { success = true });
+    }
 }

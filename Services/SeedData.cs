@@ -14,7 +14,7 @@ public static class SeedData
         var context = serviceProvider.GetRequiredService<ApplicationDbContext>();
 
         // === ROLES ===
-        string[] roles = ["Admin", "Intern"];
+        string[] roles = ["Admin", "PIC", "Tester", "Intern"];
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))

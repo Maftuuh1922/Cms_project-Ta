@@ -38,7 +38,11 @@ public class TestingDashboardController : Controller
 
     private async Task<TestingDashboardViewModel> BuildViewModelAsync(string? userId, bool isIntern)
     {
-        var query = _db.TestingTasks.Include(t => t.Progress).Where(t => t.ReadyStatus != "Pending").AsQueryable();
+        var query = _db.TestingTasks
+            .Include(t => t.Progress)
+            .Include(t => t.IssueLogs)
+            .Where(t => t.ReadyStatus != "Pending")
+            .AsQueryable();
 
         if (isIntern)
         {
@@ -99,7 +103,8 @@ public class TestingDashboardController : Controller
                 TotalTestCase = sub.Sum(x => x.Progress?.TotalTestCase ?? 0),
                 OkCount       = sub.Sum(x => x.Progress?.OkCount ?? 0),
                 NotOkCount    = sub.Sum(x => x.Progress?.NotOkCount ?? 0),
-                BelumCount    = sub.Sum(x => x.Progress?.BelumDitestCount ?? 0)
+                BelumCount    = sub.Sum(x => x.Progress?.BelumDitestCount ?? 0),
+                BugCount      = sub.Sum(x => x.IssueLogs?.Count ?? 0)
             };
             subProg.ProgressPercent = subProg.TotalTestCase > 0 ? Math.Round((double)subProg.OkCount / subProg.TotalTestCase * 100, 2) : 0;
 
@@ -110,6 +115,7 @@ public class TestingDashboardController : Controller
         {
             parent.TotalTestCase = parent.SubModules.Sum(s => s.TotalTestCase);
             parent.OkCount = parent.SubModules.Sum(s => s.OkCount);
+            parent.BugCount = parent.SubModules.Sum(s => s.BugCount);
             parent.ProgressPercent = parent.TotalTestCase > 0 ? Math.Round((double)parent.OkCount / parent.TotalTestCase * 100, 2) : 0;
 
             if (parent.SubModules.Any())
@@ -122,6 +128,7 @@ public class TestingDashboardController : Controller
         vm.TotalOk       = vm.ParentModules.Sum(p => p.OkCount);
         vm.TotalNotOk    = tasks.Sum(t => t.Progress?.NotOkCount ?? 0);
         vm.TotalBelum    = tasks.Sum(t => t.Progress?.BelumDitestCount ?? 0);
+        vm.TotalBugCount = vm.ParentModules.Sum(p => p.BugCount);
         vm.OverallProgress = vm.TotalTestCase > 0 ? Math.Round((double)vm.TotalOk / vm.TotalTestCase * 100, 2) : 0;
 
         return vm;

@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Pusat Data";
     var isAdmin = User.IsInRole("Admin");
+    var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     var totalFiles = ViewBag.TotalFiles ?? 0;
     var currentFolder = ViewBag.CurrentFolder as string ?? "";
     
@@ -105,7 +106,7 @@
                 </select>
             </form>
             
-            @if (isAdmin) {
+            @if (isAdmin || User.IsInRole("Tester") || User.IsInRole("PIC")) {
             <div class="relative flex items-center gap-2" id="dropdownContainer">
                 <button onclick="toggleLayout()" id="layoutToggleBtn" class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 shadow-sm transition-all" title="Ubah Tampilan">
                 <svg id="iconList" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
@@ -169,7 +170,7 @@
                             <svg class="w-6 h-6 text-amber-500 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg>
                             <span class="text-sm font-medium text-slate-700 truncate flex-1">@f.Title</span>
                             
-                            @if (isAdmin) {
+                            @if (isAdmin || f.UploadedById == userId) {
                                 <div class="relative ml-auto" onclick="event.stopPropagation();">
                                     <button onclick="toggleMenu('gmenu-@f.Id')" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
                                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg>
@@ -219,7 +220,7 @@
                                     @if (!isLink) {
                                         <a asp-action="Download" asp-route-id="@d.Id" title="Download" class="p-1 text-slate-400 hover:text-blue-600 rounded opacity-0 group-hover:opacity-100 transition-opacity"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg></a>
                                     }
-                                    @if (isAdmin) {
+                                    @if (isAdmin || d.UploadedById == userId) {
                                         <div class="relative">
                                             <button onclick="toggleMenu('gfile-@d.Id')" class="p-1 text-slate-400 hover:text-slate-700 rounded opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg>
@@ -275,7 +276,7 @@
                                 <td class="px-4 py-3 text-slate-500">@f.CreatedAt.ToString("dd MMM yyyy")</td>
                                 <td class="px-4 py-3 text-slate-500">—</td>
                                 <td class="px-4 py-3 text-right" onclick="event.stopPropagation();">
-                                    @if (isAdmin) {
+                                    @if (isAdmin || f.UploadedById == userId) {
                                         <div class="relative inline-block">
                                             <button onclick="toggleMenu('lmenu-@f.Id')" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
                                             <div id="lmenu-@f.Id" class="context-menu hidden absolute right-0 mt-1 w-40 bg-white rounded-lg shadow-lg border border-slate-100 py-1 z-10 text-left">
@@ -322,7 +323,7 @@
                                         @if (!isLink) {
                                             <a asp-action="Download" asp-route-id="@d.Id" title="Download" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg></a>
                                         }
-                                        @if (isAdmin) {
+                                        @if (isAdmin || d.UploadedById == userId) {
                                             <div class="relative inline-block">
                                                 <button onclick="toggleMenu('lfile-@d.Id')" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
                                                 <div id="lfile-@d.Id" class="context-menu hidden absolute right-0 mt-1 w-40 bg-white rounded-lg shadow-lg border border-slate-100 py-1 z-10 text-left">
@@ -386,7 +387,7 @@
     </div>
 </div>
 
-@if (isAdmin) {
+@if (isAdmin || User.IsInRole("Tester") || User.IsInRole("PIC")) {
 <!-- Share Modal -->
 <div id="shareModal" class="fixed inset-0 z-[100] hidden">
     <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeShareModal()"></div>
@@ -404,10 +405,10 @@
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Penerima</label>
                 <select name="targetUserIds" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white text-slate-700">
-                    <option value="ALL">Semua Intern</option>
+                    <option value="ALL">Semua Pengguna</option>
                     @if (ViewBag.Interns != null) {
                         foreach (var user in ViewBag.Interns) {
-                            <option value="@user.Id">@user.FullName</option>
+                            <option value="@user.Id">@user.FullName (@user.UserName)</option>
                         }
                     }
                 </select>

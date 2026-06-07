@@ -91,4 +91,101 @@
             </div>
         </div>
     }
+
+    <!-- Section: Temuan BUG yang Saya Laporkan -->
+    <div class="mt-10">
+        <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+            Temuan BUG yang Saya Laporkan
+        </h2>
+
+        @{
+            var reportedIssues = ViewBag.ReportedIssues as List<TestCaseMS.Models.IssueLog> ?? new List<TestCaseMS.Models.IssueLog>();
+        }
+
+        <div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse table-auto">
+                    <thead>
+                        <tr class="bg-slate-50 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-100">
+                            <th class="px-6 py-4 w-12 text-center">No</th>
+                            <th class="px-6 py-4 w-28">Tgl Dilaporkan</th>
+                            <th class="px-6 py-4 w-32">Modul</th>
+                            <th class="px-6 py-4 min-w-[280px]">Temuan Bug & Deskripsi</th>
+                            <th class="px-6 py-4 w-24">Prioritas</th>
+                            <th class="px-6 py-4 w-36">PIC Developer</th>
+                            <th class="px-6 py-4 w-28 text-center">Status</th>
+                            <th class="px-6 py-4 w-20 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs text-slate-600">
+                        @{
+                            int bugIndex = 1;
+                        }
+                        @foreach (var bug in reportedIssues) {
+                            var statusClass = bug.Status switch {
+                                "Open" => "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
+                                "InProgress" => "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
+                                "ReadyForRetest" => "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
+                                "Resolved" => "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200",
+                                "Closed" => "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+                                "Reopened" => "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
+                                _ => "bg-slate-50 text-slate-700 ring-1 ring-slate-200"
+                            };
+
+                            var priorityClass = bug.Priority switch {
+                                "Low" => "text-slate-500 bg-slate-50 px-2 py-0.5 rounded",
+                                "Medium" => "text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-medium",
+                                "High" => "text-amber-600 bg-amber-50 px-2 py-0.5 rounded font-bold",
+                                "Critical" => "text-rose-600 bg-rose-50 px-2 py-0.5 rounded font-extrabold animate-pulse",
+                                _ => "text-slate-500"
+                            };
+
+                            <tr class="hover:bg-slate-50/50 transition-colors">
+                                <td class="px-6 py-4 text-center font-bold text-slate-400">@bugIndex</td>
+                                <td class="px-6 py-4 text-slate-400">@bug.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="px-6 py-4">
+                                    <span class="bg-blue-50 text-blue-700 font-bold px-1.5 py-0.5 rounded text-[10px] block w-fit truncate">@bug.TestingTask?.SubModuleCode</span>
+                                    <span class="text-[10px] text-slate-400 block mt-0.5 truncate max-w-[120px]" title="@bug.TestingTask?.Title">@bug.TestingTask?.Title</span>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div class="font-semibold text-slate-800 text-sm">@bug.Title</div>
+                                    @if (!string.IsNullOrEmpty(bug.Description)) {
+                                        <div class="text-slate-400 mt-1 line-clamp-2" title="@bug.Description">@bug.Description</div>
+                                    }
+                                </td>
+                                <td class="px-6 py-4">
+                                    <span class="@priorityClass">@bug.Priority</span>
+                                </td>
+                                <td class="px-6 py-4">
+                                    @if (bug.AssignedTo != null) {
+                                        <div class="font-medium text-slate-700">@(bug.AssignedTo.FullName ?? bug.AssignedTo.UserName)</div>
+                                        <div class="text-[9px] text-amber-600 uppercase font-bold tracking-wider">PIC</div>
+                                    } else {
+                                        <span class="text-slate-300 italic">Belum diassign</span>
+                                    }
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold @statusClass">@bug.Status</span>
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    <a asp-controller="IssueLog" asp-action="Detail" asp-route-id="@bug.Id" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                                    </a>
+                                </td>
+                            </tr>
+                            bugIndex++;
+                        }
+                        @if (!reportedIssues.Any()) {
+                            <tr>
+                                <td colspan="8" class="px-6 py-10 text-center text-slate-400">
+                                    <p class="text-xs">Anda belum melaporkan temuan bug apa pun.</p>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>

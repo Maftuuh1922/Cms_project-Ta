@@ -1,0 +1,116 @@
+@model IEnumerable<TestCaseMS.Models.IssueLogScreen>
+@{
+    ViewData["Title"] = "Lampiran Screenshot Log";
+}
+
+<div class="space-y-6 max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-5">
+        <div>
+            <h1 class="text-xl font-bold text-slate-800 tracking-tight">Lampiran Screenshot Log</h1>
+            <p class="text-slate-500 text-xs mt-1">Koleksi bukti visual error/kendala sistem yang diupload oleh tim tester saat pengujian.</p>
+        </div>
+        <div>
+            <a asp-action="Create" class="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 text-white text-xs font-semibold rounded-lg hover:bg-rose-700 shadow shadow-rose-500/20 transition-all">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Laporkan BUG Baru
+            </a>
+        </div>
+    </div>
+
+    <!-- Screenshot Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        @foreach (var screen in Model) {
+            <div class="bg-white rounded-xl border border-slate-200/60 shadow-sm overflow-hidden flex flex-col hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+                <!-- Image Container -->
+                <div class="relative aspect-video bg-slate-900 overflow-hidden group">
+                    <img src="@screen.FilePath" alt="@screen.OriginalFileName" class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500" />
+                    <!-- Hover Overlay -->
+                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all">
+                        <button onclick="openModal('@screen.FilePath', '@screen.OriginalFileName')" class="px-4 py-2 bg-white/10 backdrop-blur-md text-white text-xs font-bold rounded-lg border border-white/20 hover:bg-white/20 transition-colors">
+                            Lihat Resolusi Penuh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Info Body -->
+                <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div class="space-y-2">
+                        <!-- Module tag & Title -->
+                        <div class="flex items-center gap-2">
+                            <span class="bg-blue-50 text-blue-700 font-extrabold px-1.5 py-0.5 rounded text-[10px]">@screen.IssueLog?.TestingTask?.SubModuleCode</span>
+                            <span class="text-[10px] text-slate-400 font-medium">@screen.UploadedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                        </div>
+                        <h3 class="font-bold text-slate-800 text-sm line-clamp-1">@screen.IssueLog?.Title</h3>
+                        <p class="text-xs text-slate-500 line-clamp-2">@(screen.Caption ?? screen.IssueLog?.Description ?? "Tidak ada keterangan tambahan.")</p>
+                    </div>
+
+                    <!-- Uploader / Tester footer -->
+                    <div class="pt-3 border-t border-slate-50 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-[10px]">
+                                @((screen.UploadedBy?.FullName ?? "U")[0].ToString().ToUpper())
+                            </div>
+                            <div class="text-xs">
+                                <span class="font-bold text-slate-700 block">@(screen.UploadedBy?.FullName ?? screen.UploadedBy?.UserName)</span>
+                                <span class="text-[9px] text-slate-400 block -mt-0.5">Tester</span>
+                            </div>
+                        </div>
+                        <a asp-action="Detail" asp-route-id="@screen.IssueLogId" class="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1">
+                            Lihat Tiket
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (!Model.Any()) {
+            <div class="col-span-full bg-white rounded-xl border border-slate-200/60 shadow-sm p-12 text-center text-slate-400">
+                <div class="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-6 h-6 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                </div>
+                <p class="text-sm font-semibold text-slate-600">Belum ada screenshot diupload</p>
+                <p class="text-xs text-slate-400 mt-1">Setiap screenshot yang Anda lampirkan saat melaporkan BUG akan muncul di galeri log ini.</p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Lightbox Modal -->
+<div id="imageModal" class="fixed inset-0 bg-black/90 z-50 hidden flex-col items-center justify-center p-4" onclick="closeModal()">
+    <button class="absolute top-4 right-4 text-white hover:text-slate-300 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-all" onclick="closeModal(event)">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+    <img id="modalImage" class="max-w-full max-h-[85vh] rounded-lg shadow-2xl object-contain" src="" alt="Full view" onclick="event.stopPropagation()" />
+    <p id="modalCaption" class="text-white text-xs mt-4 font-medium px-4 py-2 bg-white/10 backdrop-blur rounded-lg"></p>
+</div>
+
+@section Scripts {
+    <script>
+        function openModal(src, title) {
+            const modal = document.getElementById('imageModal');
+            const img = document.getElementById('modalImage');
+            const caption = document.getElementById('modalCaption');
+            
+            img.src = src;
+            caption.textContent = title;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal(e) {
+            if (e) e.stopPropagation();
+            const modal = document.getElementById('imageModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.style.overflow = '';
+        }
+
+        // Close on ESC
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeModal();
+        });
+    </script>
+}

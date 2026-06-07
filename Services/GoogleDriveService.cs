@@ -104,7 +104,7 @@ public class GoogleDriveService
 
     private async Task FetchFilesRecursiveAsync(DriveService service, string currentFolderId, List<Google.Apis.Drive.v3.Data.File> resultFiles)
     {
-        string pageToken = null;
+        string? pageToken = null;
         do
         {
             var request = service.Files.List();
@@ -138,7 +138,7 @@ public class GoogleDriveService
     /// <summary>
     /// Converts an Excel file to Google Sheets format by copying it and returning the new file's WebUrl.
     /// </summary>
-    public async Task<string> ConvertExcelToGoogleSheetsAsync(string fileId, string fileName, string parentFolderId)
+    public async Task<string?> ConvertExcelToGoogleSheetsAsync(string fileId, string fileName, string parentFolderId)
     {
         var email = _config["GoogleSheets:ServiceAccountEmail"];
         var privateKey = _config["GoogleSheets:PrivateKey"];
@@ -174,7 +174,7 @@ public class GoogleDriveService
     /// <summary>
     /// Uploads a local IFormFile directly to Google Drive as a Google Sheet, sets permissions to anyone-writer, and returns the URL.
     /// </summary>
-    public async Task<string> UploadExcelAndConvertToSheetsAsync(Microsoft.AspNetCore.Http.IFormFile file, string parentFolderId)
+    public async Task<string?> UploadExcelAndConvertToSheetsAsync(Microsoft.AspNetCore.Http.IFormFile file, string parentFolderId)
     {
         var email = _config["GoogleSheets:ServiceAccountEmail"];
         var privateKey = _config["GoogleSheets:PrivateKey"];
@@ -200,7 +200,7 @@ public class GoogleDriveService
             Parents = new List<string> { parentFolderId }
         };
 
-        Google.Apis.Drive.v3.Data.File resultFile = null;
+        Google.Apis.Drive.v3.Data.File? resultFile = null;
 
         using (var stream = file.OpenReadStream())
         {
@@ -231,7 +231,7 @@ public class GoogleDriveService
     /// <summary>
     /// Uploads a generic file to Google Drive and returns the web view link.
     /// </summary>
-    public async Task<string> UploadFileToDriveAsync(Microsoft.AspNetCore.Http.IFormFile file, string parentFolderId)
+    public async Task<string?> UploadFileToDriveAsync(Microsoft.AspNetCore.Http.IFormFile file, string parentFolderId)
     {
         var email = _config["GoogleSheets:ServiceAccountEmail"];
         var privateKey = _config["GoogleSheets:PrivateKey"];
@@ -256,7 +256,7 @@ public class GoogleDriveService
             Parents = new List<string> { parentFolderId }
         };
 
-        Google.Apis.Drive.v3.Data.File resultFile = null;
+        Google.Apis.Drive.v3.Data.File? resultFile = null;
 
         using (var stream = file.OpenReadStream())
         {

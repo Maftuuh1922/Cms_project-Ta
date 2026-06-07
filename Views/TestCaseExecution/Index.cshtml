@@ -1,53 +1,53 @@
 @model TestCaseMS.Models.TestingTask
 @{
-    ViewData["Title"] = "Eksekusi Test Case - " + Model.SubModuleCode;
+    ViewData["Title"] = "Eksekusi - " + Model.SubModuleCode;
+    Layout = User.IsInRole("Tester") ? "_TesterLayout" : "_Layout";
     var total = Model.TestCaseRows?.Count ?? 0;
     var ok = Model.TestCaseRows?.Count(r => r.Status == "OK") ?? 0;
     var notOk = Model.TestCaseRows?.Count(r => r.Status == "NOT OK") ?? 0;
-    var pending = Model.TestCaseRows?.Count(r => r.Status == "Pending") ?? 0;
     var progress = total > 0 ? (int)Math.Round((double)ok / total * 100) : 0;
 }
 
-<div class="mb-6 flex items-center gap-3">
-    <a href="javascript:history.back()" class="text-slate-400 hover:text-slate-600 transition">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-    </a>
-    <div>
-        <h1 class="text-2xl font-bold text-slate-800">Eksekusi Testing: @Model.SubModuleCode</h1>
-        <p class="text-sm text-slate-500">@Model.Title</p>
+<!-- Header -->
+<div class="mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="flex items-center gap-3">
+        <a href="javascript:history.back()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        </a>
+        <div>
+            <h1 class="text-xl font-bold text-slate-800">@Model.SubModuleCode</h1>
+            <p class="text-xs text-slate-500">@Model.Title</p>
+        </div>
+    </div>
+    <!-- Progress bar ringkas -->
+    <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm min-w-[220px]">
+        <div class="flex-1">
+            <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-500 font-medium">Progress</span>
+                <span class="font-bold text-slate-700" id="stat-progress">@progress%</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div id="progress-bar" class="bg-green-500 h-2 rounded-full transition-all duration-500" style="width: @progress%"></div>
+            </div>
+        </div>
+        <div class="flex gap-3 text-xs font-bold pl-3 border-l border-slate-100">
+            <span class="text-green-600"><span id="stat-ok">@ok</span> OK</span>
+            <span class="text-red-500"><span id="stat-notok">@notOk</span> ✗</span>
+        </div>
     </div>
 </div>
 
-<!-- Statistik Singkat -->
-<div class="grid grid-cols-4 gap-4 mb-6">
-    <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-        <p class="text-xs font-bold text-slate-400 uppercase">Total Skenario</p>
-        <p class="text-2xl font-black text-slate-700">@total</p>
-    </div>
-    <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-        <p class="text-xs font-bold text-slate-400 uppercase">Lulus (OK)</p>
-        <p class="text-2xl font-black text-green-500" id="stat-ok">@ok</p>
-    </div>
-    <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-        <p class="text-xs font-bold text-slate-400 uppercase">Gagal (NOT OK)</p>
-        <p class="text-2xl font-black text-red-500" id="stat-notok">@notOk</p>
-    </div>
-    <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-        <p class="text-xs font-bold text-slate-400 uppercase">Progress</p>
-        <p class="text-2xl font-black text-blue-500" id="stat-progress">@progress%</p>
-    </div>
-</div>
-
+<!-- Tabel Test Case -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
-            <thead class="text-xs text-slate-500 bg-slate-50 uppercase font-bold border-b border-slate-100">
+            <thead class="text-[11px] text-slate-500 bg-slate-50 uppercase font-bold border-b border-slate-100">
                 <tr>
-                    <th class="px-6 py-4 w-16">No</th>
-                    <th class="px-6 py-4 w-1/3">Skenario (Test Case)</th>
-                    <th class="px-6 py-4 w-1/4">Ekspektasi</th>
-                    <th class="px-6 py-4 text-center">Status</th>
-                    <th class="px-6 py-4 w-1/4">Hasil Aktual (Opsional)</th>
+                    <th class="px-4 py-3 w-12 text-center">No</th>
+                    <th class="px-4 py-3">Skenario (Test Case)</th>
+                    <th class="px-4 py-3 hidden md:table-cell">Ekspektasi</th>
+                    <th class="px-4 py-3 w-28 text-center">Status</th>
+                    <th class="px-4 py-3 w-40">Catatan / SS</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -55,28 +55,54 @@
                 {
                     foreach (var row in Model.TestCaseRows)
                     {
-                        var bgClass = row.Status == "OK" ? "bg-green-50/50" : row.Status == "NOT OK" ? "bg-red-50/50" : "";
-                        <tr class="hover:bg-slate-50 transition @bgClass" id="row-@row.Id">
-                            <td class="px-6 py-4 text-slate-400 font-mono text-xs">@row.RowNumber</td>
-                            <td class="px-6 py-4 text-slate-700 font-medium">@row.Title</td>
-                            <td class="px-6 py-4 text-slate-500 text-xs">@row.ExpectedResult</td>
-                            <td class="px-6 py-4">
+                        var bgClass = row.Status == "OK" ? "bg-green-50/60" : row.Status == "NOT OK" ? "bg-red-50/60" : "";
+                        <tr class="hover:bg-slate-50/80 transition-colors @bgClass group" id="row-@row.Id">
+                            <td class="px-4 py-3 text-slate-400 font-mono text-xs text-center">@row.RowNumber</td>
+                            <td class="px-4 py-3">
+                                <div class="font-medium text-slate-800 text-sm leading-snug">@row.Title</div>
+                                <!-- Mobile: ekspektasi di bawah title -->
+                                <div class="text-xs text-slate-400 mt-0.5 md:hidden">@row.ExpectedResult</div>
+                            </td>
+                            <td class="px-4 py-3 text-slate-500 text-xs hidden md:table-cell leading-snug">@row.ExpectedResult</td>
+                            <td class="px-4 py-3">
                                 <div class="flex items-center justify-center gap-2">
-                                    <button onclick="updateStatus(@row.Id, 'OK')" 
-                                            class="status-btn ok-btn w-10 h-10 rounded-full flex items-center justify-center transition-all @(row.Status == "OK" ? "bg-green-500 text-white shadow-md scale-110" : "bg-slate-100 text-slate-400 hover:bg-green-100 hover:text-green-600")" title="Lulus">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                    <button onclick="updateStatus(@row.Id, 'OK')"
+                                            id="ok-btn-@row.Id"
+                                            class="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 @(row.Status == "OK" ? "bg-green-500 text-white shadow" : "bg-slate-100 text-slate-400 hover:bg-green-100 hover:text-green-600")"
+                                            title="Lulus (OK)">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                                     </button>
-                                    <button onclick="updateStatus(@row.Id, 'NOT OK')" 
-                                            class="status-btn notok-btn w-10 h-10 rounded-full flex items-center justify-center transition-all @(row.Status == "NOT OK" ? "bg-red-500 text-white shadow-md scale-110" : "bg-slate-100 text-slate-400 hover:bg-red-100 hover:text-red-600")" title="Gagal">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    <button onclick="updateStatus(@row.Id, 'NOT OK')"
+                                            id="notok-btn-@row.Id"
+                                            class="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 @(row.Status == "NOT OK" ? "bg-red-500 text-white shadow" : "bg-slate-100 text-slate-400 hover:bg-red-100 hover:text-red-600")"
+                                            title="Gagal (NOT OK)">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
                                     </button>
                                 </div>
                             </td>
-                            <td class="px-6 py-4">
-                                <input type="text" id="actual-@row.Id" value="@row.ActualResult" 
-                                       placeholder="Tulis catatan jika gagal..." 
-                                       class="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" 
-                                       onchange="updateActual(@row.Id, '@row.Status')" />
+                            <td class="px-4 py-3">
+                                <!-- Area paste screenshot + catatan -->
+                                <div class="space-y-1.5">
+                                    <input type="text" id="actual-@row.Id"
+                                           value="@row.ActualResult"
+                                           placeholder="Catatan..."
+                                           class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-blue-400 focus:border-transparent outline-none transition"
+                                           onchange="saveActual(@row.Id)" />
+                                    <!-- Drop/paste zone screenshot -->
+                                    <div id="ss-zone-@row.Id"
+                                         class="ss-drop-zone border-2 border-dashed border-slate-200 rounded-lg p-2 text-center cursor-pointer hover:border-blue-300 hover:bg-blue-50/50 transition-colors relative"
+                                         onclick="document.getElementById('ss-file-@row.Id').click()"
+                                         title="Klik atau Ctrl+V untuk paste screenshot">
+                                        <div id="ss-preview-@row.Id" class="hidden">
+                                            <img id="ss-img-@row.Id" class="max-h-20 mx-auto rounded object-contain" />
+                                            <button type="button" onclick="clearSS(@row.Id, event)" class="mt-1 text-[10px] text-red-400 hover:text-red-600">Hapus</button>
+                                        </div>
+                                        <div id="ss-placeholder-@row.Id" class="text-[10px] text-slate-400 py-1">
+                                            📋 Paste / Klik<br/>untuk screenshot
+                                        </div>
+                                        <input type="file" id="ss-file-@row.Id" accept="image/*" class="hidden" onchange="handleFileSelect(@row.Id, this)" />
+                                    </div>
+                                </div>
                             </td>
                         </tr>
                     }
@@ -85,7 +111,7 @@
                 {
                     <tr>
                         <td colspan="5" class="px-6 py-12 text-center text-slate-400">
-                            Tidak ada skenario untuk modul ini. Coba upload file Excel yang valid.
+                            Tidak ada skenario untuk modul ini.
                         </td>
                     </tr>
                 }
@@ -95,55 +121,152 @@
 </div>
 
 @section Scripts {
-    <script>
-        function updateStatus(rowId, status) {
-            let actual = document.getElementById('actual-' + rowId).value;
-            
-            fetch('/TestCaseExecution/UpdateRowStatus', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ rowId: rowId, status: status, actualResult: actual })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if(data.success) {
-                    // Update UI locally
-                    let tr = document.getElementById('row-' + rowId);
-                    let okBtn = tr.querySelector('.ok-btn');
-                    let notOkBtn = tr.querySelector('.notok-btn');
-                    
-                    // Reset styling
-                    tr.classList.remove('bg-green-50/50', 'bg-red-50/50');
-                    okBtn.className = "status-btn ok-btn w-10 h-10 rounded-full flex items-center justify-center transition-all bg-slate-100 text-slate-400 hover:bg-green-100 hover:text-green-600";
-                    notOkBtn.className = "status-btn notok-btn w-10 h-10 rounded-full flex items-center justify-center transition-all bg-slate-100 text-slate-400 hover:bg-red-100 hover:text-red-600";
-                    
-                    // Apply new styling
-                    if(status === 'OK') {
-                        tr.classList.add('bg-green-50/50');
-                        okBtn.className = "status-btn ok-btn w-10 h-10 rounded-full flex items-center justify-center transition-all bg-green-500 text-white shadow-md scale-110";
-                    } else if(status === 'NOT OK') {
-                        tr.classList.add('bg-red-50/50');
-                        notOkBtn.className = "status-btn notok-btn w-10 h-10 rounded-full flex items-center justify-center transition-all bg-red-500 text-white shadow-md scale-110";
-                    }
-                    
-                    // Note: Recalculating stats locally would be nice, but for now we just show it saved.
+<script>
+    // ── State lokal buat hitung stats ─────────────────────────
+    const rowStatuses = {};
+    @if (Model.TestCaseRows != null) {
+        foreach (var r in Model.TestCaseRows) {
+        <text>rowStatuses[@r.Id] = '@r.Status';</text>
+        }
+    }
+
+    function updateStatus(rowId, status) {
+        const actual = document.getElementById('actual-' + rowId)?.value ?? '';
+        fetch('/TestCaseExecution/UpdateRowStatus', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rowId, status, actualResult: actual })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) return;
+            rowStatuses[rowId] = status;
+            applyRowStyle(rowId, status);
+            recalcStats();
+        });
+    }
+
+    function applyRowStyle(rowId, status) {
+        const tr = document.getElementById('row-' + rowId);
+        const okBtn = document.getElementById('ok-btn-' + rowId);
+        const notOkBtn = document.getElementById('notok-btn-' + rowId);
+        if (!tr) return;
+
+        tr.classList.remove('bg-green-50/60','bg-red-50/60');
+        okBtn.className = okBtn.className.replace(/bg-green-500 text-white shadow|bg-slate-100 text-slate-400 hover:bg-green-100 hover:text-green-600/g, '');
+        notOkBtn.className = notOkBtn.className.replace(/bg-red-500 text-white shadow|bg-slate-100 text-slate-400 hover:bg-red-100 hover:text-red-600/g, '');
+
+        const base = 'w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 ';
+        if (status === 'OK') {
+            tr.classList.add('bg-green-50/60');
+            okBtn.className = base + 'bg-green-500 text-white shadow';
+            notOkBtn.className = base + 'bg-slate-100 text-slate-400 hover:bg-red-100 hover:text-red-600';
+        } else if (status === 'NOT OK') {
+            tr.classList.add('bg-red-50/60');
+            okBtn.className = base + 'bg-slate-100 text-slate-400 hover:bg-green-100 hover:text-green-600';
+            notOkBtn.className = base + 'bg-red-500 text-white shadow';
+        } else {
+            okBtn.className = base + 'bg-slate-100 text-slate-400 hover:bg-green-100 hover:text-green-600';
+            notOkBtn.className = base + 'bg-slate-100 text-slate-400 hover:bg-red-100 hover:text-red-600';
+        }
+    }
+
+    function recalcStats() {
+        const vals = Object.values(rowStatuses);
+        const total = vals.length;
+        const ok = vals.filter(v => v === 'OK').length;
+        const notOk = vals.filter(v => v === 'NOT OK').length;
+        const pct = total > 0 ? Math.round(ok / total * 100) : 0;
+
+        document.getElementById('stat-ok').textContent = ok;
+        document.getElementById('stat-notok').textContent = notOk;
+        document.getElementById('stat-progress').textContent = pct + '%';
+        const bar = document.getElementById('progress-bar');
+        if (bar) bar.style.width = pct + '%';
+    }
+
+    function saveActual(rowId) {
+        const status = rowStatuses[rowId] ?? 'Pending';
+        updateStatus(rowId, status);
+    }
+
+    // ── Screenshot Paste / Drop ───────────────────────────────
+    // Global paste listener (Ctrl+V saat focus di baris manapun)
+    let activePasteRowId = null;
+
+    document.querySelectorAll('tr[id^="row-"]').forEach(tr => {
+        tr.addEventListener('mouseenter', () => {
+            activePasteRowId = tr.id.replace('row-', '');
+        });
+    });
+
+    document.addEventListener('paste', function(e) {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+            if (item.type.startsWith('image/')) {
+                const file = item.getAsFile();
+                if (file) {
+                    const rowId = activePasteRowId ?? getFirstVisibleRowId();
+                    if (rowId) showSSPreview(rowId, file);
                 }
-            });
+                break;
+            }
         }
-        
-        function updateActual(rowId, currentStatus) {
-            // Re-trigger the same save logic to save the actual result
-            let tr = document.getElementById('row-' + rowId);
-            let isOk = tr.querySelector('.ok-btn').classList.contains('bg-green-500');
-            let isNotOk = tr.querySelector('.notok-btn').classList.contains('bg-red-500');
-            
-            let status = "Pending";
-            if(isOk) status = "OK";
-            if(isNotOk) status = "NOT OK";
-            
-            updateStatus(rowId, status);
+    });
+
+    function getFirstVisibleRowId() {
+        const rows = document.querySelectorAll('tr[id^="row-"]');
+        return rows.length ? rows[0].id.replace('row-', '') : null;
+    }
+
+    function handleFileSelect(rowId, input) {
+        if (input.files && input.files[0]) {
+            showSSPreview(rowId, input.files[0]);
         }
-    </script>
+    }
+
+    function showSSPreview(rowId, file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = document.getElementById('ss-img-' + rowId);
+            const preview = document.getElementById('ss-preview-' + rowId);
+            const placeholder = document.getElementById('ss-placeholder-' + rowId);
+            if (img) { img.src = e.target.result; }
+            if (preview) preview.classList.remove('hidden');
+            if (placeholder) placeholder.classList.add('hidden');
+            // Upload ke server
+            uploadScreenshot(rowId, file);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function clearSS(rowId, event) {
+        event.stopPropagation();
+        const preview = document.getElementById('ss-preview-' + rowId);
+        const placeholder = document.getElementById('ss-placeholder-' + rowId);
+        if (preview) preview.classList.add('hidden');
+        if (placeholder) placeholder.classList.remove('hidden');
+    }
+
+    function uploadScreenshot(rowId, file) {
+        // Cari issue log terkait atau simpan via IssueLog/Create
+        // Untuk sekarang tampilkan preview saja (upload dilakukan via IssueLog)
+        // Bisa dikembangkan lebih lanjut sesuai kebutuhan
+        console.log('Screenshot siap untuk row', rowId, '- ukuran:', file.size, 'bytes');
+    }
+
+    // Drop zone drag & drop
+    document.querySelectorAll('.ss-drop-zone').forEach(zone => {
+        zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('border-blue-400','bg-blue-50'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('border-blue-400','bg-blue-50'));
+        zone.addEventListener('drop', e => {
+            e.preventDefault();
+            zone.classList.remove('border-blue-400','bg-blue-50');
+            const rowId = zone.id.replace('ss-zone-', '');
+            const file = e.dataTransfer?.files[0];
+            if (file && file.type.startsWith('image/')) showSSPreview(rowId, file);
+        });
+    });
+</script>
 }

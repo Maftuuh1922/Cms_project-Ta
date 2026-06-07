@@ -66,6 +66,7 @@ public class QEProjectController : Controller
             .ToListAsync();
 
         ViewBag.AvailableTasks = availableTasks;
+        ViewBag.AllUsers = await _db.Users.Where(u => u.IsActive).OrderBy(u => u.FullName).ToListAsync();
         return View(project);
     }
 
@@ -282,7 +283,7 @@ public class QEProjectController : Controller
                 {
                     try
                     {
-                        string convertedUrl = await _driveService.ConvertExcelToGoogleSheetsAsync(file.Id, file.Name, folderId);
+                        string? convertedUrl = await _driveService.ConvertExcelToGoogleSheetsAsync(file.Id, file.Name, folderId);
                         if (!string.IsNullOrEmpty(convertedUrl))
                         {
                             finalUrl = convertedUrl;
@@ -389,6 +390,7 @@ public class QEProjectController : Controller
                         if (code.EndsWith(".XLSX")) code = code.Replace(".XLSX", "");
                         if (code.EndsWith(".XLS")) code = code.Replace(".XLS", "");
 
+                        string? resolvedPicId = await AutoResolvePICAsync(file.FileName, code, project.Id);
                         var newTask = new TestingTask
                         {
                             Title = file.FileName.Replace(".xlsx", "").Replace(".xls", "").Replace(".csv", ""),
@@ -399,7 +401,7 @@ public class QEProjectController : Controller
                             ReadyStatus = "Pending",
                             IsActive = true,
                             CreatedAt = DateTime.Now,
-                            PICId = currentUser?.Id,
+                            PICId = resolvedPicId,
                             AssignedById = currentUser?.Id ?? "",
                             Deadline = project.Deadline
                         };
@@ -413,7 +415,7 @@ public class QEProjectController : Controller
                             var worksheet = workbook.Worksheets.FirstOrDefault();
                             if (worksheet != null)
                             {
-                                var rowsUsed = worksheet.RowsUsed();
+                                var rowsUsed = worksheet.RowsUsed().ToList();
                                 int rowIndex = 0;
                                 foreach (var row in rowsUsed)
                                 {
@@ -421,15 +423,21 @@ public class QEProjectController : Controller
                                     // Skip header row
                                     if (rowIndex == 1) continue;
 
-                                    string title = row.Cell(2).GetString();
+                                    // Kolom B = Skenario / Test Case
+                                    string title = GetCellValue(row.Cell(2));
                                     if (string.IsNullOrWhiteSpace(title)) continue; // skip empty rows
 
-                                    string expected = row.Cell(3).GetString();
+                                    // Kolom A = No / RowNumber
+                                    string rowNum = GetCellValue(row.Cell(1));
+                                    if (string.IsNullOrWhiteSpace(rowNum)) rowNum = (rowIndex - 1).ToString();
+
+                                    // Kolom C = Expected Result (bisa berupa teks atau nominal angka)
+                                    string expected = GetCellValue(row.Cell(3));
 
                                     var tcRow = new TestCaseRow
                                     {
                                         TestingTaskId = newTask.Id,
-                                        RowNumber = rowIndex.ToString(),
+                                        RowNumber = rowNum,
                                         Title = title,
                                         ExpectedResult = expected,
                                         Status = "Pending"
@@ -480,5 +488,194 @@ public class QEProjectController : Controller
         }
 
         return RedirectToAction(nameof(Detail), new { id });
+    }
+
+    // ── RE-PARSE EXCEL (perbaiki data TestCaseRows yang sudah salah) ──────────
+    [HttpPost, Authorize(Roles = "Admin"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReparseExcel(int id, int taskId)
+    {
+        var task = await _db.TestingTasks
+            .Include(t => t.TestCaseRows)
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.QEProjectId == id);
+
+        if (task == null) return NotFound();
+
+        // Cari file Excel lokal berdasarkan GoogleSheetsUrl (localUrl)
+        if (string.IsNullOrEmpty(task.GoogleSheetsUrl) || !task.GoogleSheetsUrl.StartsWith("/uploads/"))
+        {
+            TempData["Error"] = "File Excel lokal tidak ditemukan untuk modul ini.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
+
+        string filePath = Path.Combine(_env.WebRootPath, task.GoogleSheetsUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        if (!System.IO.File.Exists(filePath))
+        {
+            TempData["Error"] = $"File tidak ditemukan di server: {task.GoogleSheetsUrl}";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
+
+        try
+        {
+            // Hapus baris lama yang status-nya masih Pending (tidak hapus yang sudah di-test)
+            var pendingRows = task.TestCaseRows.Where(r => r.Status == "Pending").ToList();
+            _db.TestCaseRows.RemoveRange(pendingRows);
+
+            int rowCount = 0;
+            using (var workbook = new XLWorkbook(filePath))
+            {
+                var worksheet = workbook.Worksheets.FirstOrDefault();
+                if (worksheet != null)
+                {
+                    var rowsUsed = worksheet.RowsUsed().ToList();
+                    int rowIndex = 0;
+                    var existingRowNumbers = task.TestCaseRows
+                        .Where(r => r.Status != "Pending")
+                        .Select(r => r.RowNumber)
+                        .ToHashSet();
+
+                    foreach (var row in rowsUsed)
+                    {
+                        rowIndex++;
+                        if (rowIndex == 1) continue; // skip header
+
+                        string title = GetCellValue(row.Cell(2));
+                        if (string.IsNullOrWhiteSpace(title)) continue;
+
+                        string rowNum = GetCellValue(row.Cell(1));
+                        if (string.IsNullOrWhiteSpace(rowNum)) rowNum = (rowIndex - 1).ToString();
+
+                        // Skip baris yang sudah ada dan sudah di-test
+                        if (existingRowNumbers.Contains(rowNum)) continue;
+
+                        string expected = GetCellValue(row.Cell(3));
+
+                        _db.TestCaseRows.Add(new TestCaseRow
+                        {
+                            TestingTaskId = task.Id,
+                            RowNumber = rowNum,
+                            Title = title,
+                            ExpectedResult = expected,
+                            Status = "Pending"
+                        });
+                        rowCount++;
+                    }
+                }
+            }
+
+            await _db.SaveChangesAsync();
+            TempData["Success"] = $"Re-parse berhasil: {rowCount} skenario diperbarui dari file Excel.";
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = "Gagal re-parse: " + ex.Message;
+        }
+
+        return RedirectToAction(nameof(Detail), new { id });
+    }
+
+    /// <summary>
+    /// Membaca nilai cell ClosedXML secara robust:
+    /// menangani tipe text, numeric (nominal/angka), date, boolean, formula.
+    /// Mencegah hasil "0" saat cell berisi angka.
+    /// </summary>
+    private static string GetCellValue(ClosedXML.Excel.IXLCell cell)
+    {
+        if (cell == null || cell.IsEmpty()) return string.Empty;
+
+        try
+        {
+            var dataType = cell.DataType;
+
+            return dataType switch
+            {
+                ClosedXML.Excel.XLDataType.Text     => cell.GetString().Trim(),
+                ClosedXML.Excel.XLDataType.Number   => cell.GetDouble().ToString("G"),
+                ClosedXML.Excel.XLDataType.Boolean  => cell.GetBoolean().ToString(),
+                ClosedXML.Excel.XLDataType.DateTime => cell.GetDateTime().ToString("yyyy-MM-dd HH:mm"),
+                ClosedXML.Excel.XLDataType.TimeSpan => cell.GetTimeSpan().ToString(),
+                _                                   => cell.GetString().Trim()
+            };
+        }
+        catch
+        {
+            // Fallback: coba baca sebagai string biasa
+            try { return cell.GetString().Trim(); }
+            catch { return string.Empty; }
+        }
+    }
+
+    [HttpPost, Authorize(Roles = "Admin")]
+    public async Task<IActionResult> UpdateSubModulePIC(int projectId, string subCode, string? picId)
+    {
+        var tasks = await _db.TestingTasks
+            .Where(t => t.QEProjectId == projectId && t.SubModuleCode == subCode)
+            .ToListAsync();
+
+        foreach (var t in tasks)
+        {
+            t.PICId = string.IsNullOrEmpty(picId) ? null : picId;
+        }
+        await _db.SaveChangesAsync();
+
+        string picName = "Belum diatur";
+        if (!string.IsNullOrEmpty(picId))
+        {
+            var user = await _db.Users.FindAsync(picId);
+            if (user != null) picName = user.FullName ?? user.UserName;
+        }
+
+        return Json(new { success = true, picName });
+    }
+
+    private async Task<string?> AutoResolvePICAsync(string fileName, string subModuleCode, int projectId)
+    {
+        // 1. Match from existing task with same SubModuleCode having a PIC
+        var existingTask = await _db.TestingTasks
+            .Where(t => t.SubModuleCode == subModuleCode && !string.IsNullOrEmpty(t.PICId))
+            .OrderByDescending(t => t.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (existingTask != null)
+        {
+            return existingTask.PICId;
+        }
+
+        // 2. Match from existing parent module
+        string parentCode = subModuleCode.Split('.')[0];
+        var existingParentTask = await _db.TestingTasks
+            .Where(t => t.ParentModuleCode == parentCode && !string.IsNullOrEmpty(t.PICId))
+            .OrderByDescending(t => t.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (existingParentTask != null)
+        {
+            return existingParentTask.PICId;
+        }
+
+        // 3. Match user name/email from file path
+        var activeUsers = await _db.Users.Where(u => u.IsActive).ToListAsync();
+        foreach (var user in activeUsers)
+        {
+            if (!string.IsNullOrEmpty(user.FullName) && fileName.Contains(user.FullName, StringComparison.OrdinalIgnoreCase))
+            {
+                return user.Id;
+            }
+
+            var nameParts = (user.FullName ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var part in nameParts)
+            {
+                if (part.Length >= 3 && fileName.Contains(part, StringComparison.OrdinalIgnoreCase))
+                {
+                    return user.Id;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(user.Email) && fileName.Contains(user.Email.Split('@')[0], StringComparison.OrdinalIgnoreCase))
+            {
+                return user.Id;
+            }
+        }
+
+        return null;
     }
 }

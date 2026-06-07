@@ -20,6 +20,9 @@ public class IssueLog
     [Required, StringLength(300)]
     public string Title { get; set; } = string.Empty;
 
+    [StringLength(200)]
+    public string? MenuName { get; set; }
+
     public string? Description { get; set; }
 
     public string? StepsToReproduce { get; set; }
@@ -59,4 +62,7 @@ public class IssueLog
 
     // -- Bukti Screenshot --
     public ICollection<IssueLogScreen> Screens { get; set; } = new List<IssueLogScreen>();
+
+    // -- Komentar / diskusi --
+    public ICollection<IssueComment> Comments { get; set; } = new List<IssueComment>();
 }

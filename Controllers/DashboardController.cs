@@ -26,7 +26,9 @@ public class DashboardController : Controller
         
         if (!string.IsNullOrEmpty(searchString))
         {
-            internsQuery = internsQuery.Where(u => u.FullName.Contains(searchString) || u.UserName.Contains(searchString));
+            internsQuery = internsQuery.Where(u => 
+                (u.FullName != null && u.FullName.Contains(searchString)) || 
+                (u.UserName != null && u.UserName.Contains(searchString)));
         }
 
         var interns = await internsQuery.ToListAsync();
@@ -97,7 +99,9 @@ public class DashboardController : Controller
         
         if (!string.IsNullOrEmpty(searchString))
         {
-            internsQuery = internsQuery.Where(u => u.FullName.Contains(searchString) || u.UserName.Contains(searchString));
+            internsQuery = internsQuery.Where(u => 
+                (u.FullName != null && u.FullName.Contains(searchString)) || 
+                (u.UserName != null && u.UserName.Contains(searchString)));
         }
 
         var interns = await internsQuery.ToListAsync();

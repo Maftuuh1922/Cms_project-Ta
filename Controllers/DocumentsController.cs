@@ -32,7 +32,7 @@ public class DocumentsController : Controller
         IQueryable<Document> query = _db.Documents.Include(d => d.UploadedBy);
 
         if (!isAdmin)
-            query = query.Where(d => d.IsPublic);
+            query = query.Where(d => d.IsPublic || d.UploadedById == userId);
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -65,35 +65,34 @@ public class DocumentsController : Controller
         // Count files
         ViewBag.TotalFiles = await _db.Documents.CountAsync(d => d.Type != "Folder");
 
-        if (isAdmin)
-        {
-            ViewBag.Interns = await _db.Users.Where(u => u.Role != "Admin").OrderBy(u => u.FullName).ToListAsync();
-        }
+        // Populate users for sharing modal for Admin, Tester, and PIC
+        ViewBag.Interns = await _db.Users.Where(u => u.Id != userId && u.IsActive).OrderBy(u => u.FullName).ToListAsync();
 
         return View(items);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Tester,PIC")]
     public IActionResult Upload(string? folder)
     {
         ViewBag.CurrentFolder = folder ?? "";
         return View();
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin")]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,Tester,PIC")]
     [RequestSizeLimit(524288000)] // 500 MB to allow bulk folder upload
     [RequestFormLimits(MultipartBodyLengthLimit = 524288000)]
     public async Task<IActionResult> UploadAction(string? Title, string Type, string? LinkUrl, string? FolderName, string? Version, bool IsPublic, List<IFormFile>? files)
     {
         var userId = _userManager.GetUserId(User)!;
         FolderName = FolderName ?? "";
+        string safeTitle = Title ?? "Untitled";
 
         if (Type == "Folder")
         {
             // Create a virtual folder
             var doc = new Document
             {
-                Title = Title,
+                Title = safeTitle,
                 Type = "Folder",
                 FolderName = FolderName,
                 IsPublic = IsPublic,
@@ -147,7 +146,7 @@ public class DocumentsController : Controller
                     using (var stream = new FileStream(filePath, FileMode.Create))
                         await file.CopyToAsync(stream);
 
-                    var docTitle = Title;
+                    var docTitle = safeTitle;
                     if (files.Count > 1 || string.IsNullOrEmpty(Title))
                     {
                         docTitle = file.FileName;
@@ -201,12 +200,19 @@ public class DocumentsController : Controller
         return PhysicalFile(fullPath, contentType, doc.OriginalFileName);
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin")]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,Tester,PIC")]
     public async Task<IActionResult> Delete(int id)
     {
         var doc = await _db.Documents.FindAsync(id);
         if (doc != null)
         {
+            var userId = _userManager.GetUserId(User)!;
+            var isAdmin = User.IsInRole("Admin");
+            if (!isAdmin && doc.UploadedById != userId)
+            {
+                return Forbid();
+            }
+
             var parentFolder = doc.FolderName;
 
             if (doc.Type == "Folder")
@@ -217,6 +223,13 @@ public class DocumentsController : Controller
                 var children = await _db.Documents
                     .Where(d => d.FolderName == folderPath || d.FolderName.StartsWith(folderPath + "/"))
                     .ToListAsync();
+
+                foreach (var child in children)
+                    if (!isAdmin && child.UploadedById != userId)
+                    {
+                        // Protect other users' files inside folder if somehow mixed (shouldn't happen under normal folder structures, but good safety net)
+                        continue;
+                    }
 
                 foreach (var child in children)
                 {
@@ -242,12 +255,19 @@ public class DocumentsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin")]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,Tester,PIC")]
     public async Task<IActionResult> TogglePrivacy(int id)
     {
         var doc = await _db.Documents.FindAsync(id);
         if (doc != null)
         {
+            var userId = _userManager.GetUserId(User)!;
+            var isAdmin = User.IsInRole("Admin");
+            if (!isAdmin && doc.UploadedById != userId)
+            {
+                return Forbid();
+            }
+
             doc.IsPublic = !doc.IsPublic;
             await _db.SaveChangesAsync();
             return RedirectToAction(nameof(Index), new { folder = doc.FolderName });
@@ -255,23 +275,29 @@ public class DocumentsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin")]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,Tester,PIC")]
     public async Task<IActionResult> ShareAction(int id, string targetUserIds)
     {
         var doc = await _db.Documents.FindAsync(id);
         if (doc == null) return NotFound();
 
+        var userId = _userManager.GetUserId(User)!;
+        var isAdmin = User.IsInRole("Admin");
+        if (!isAdmin && doc.UploadedById != userId)
+        {
+            return Forbid();
+        }
+
         if (!doc.IsPublic) {
             doc.IsPublic = true;
         }
 
-        var adminUserId = _userManager.GetUserId(User);
         var userIdsToNotify = new List<string>();
 
         if (targetUserIds == "ALL")
         {
-            var interns = await _db.Users.Where(u => u.Role != "Admin").Select(u => u.Id).ToListAsync();
-            userIdsToNotify.AddRange(interns);
+            var allUsers = await _db.Users.Where(u => u.Id != userId && u.IsActive).Select(u => u.Id).ToListAsync();
+            userIdsToNotify.AddRange(allUsers);
         }
         else if (!string.IsNullOrEmpty(targetUserIds))
         {
@@ -281,11 +307,11 @@ public class DocumentsController : Controller
         var link = doc.Type == "Folder" ? $"/Documents?folder={Uri.EscapeDataString(string.IsNullOrEmpty(doc.FolderName) ? doc.Title : doc.FolderName + "/" + doc.Title)}"
                  : (doc.Type == "Link" ? doc.LinkUrl : $"/Documents/Download/{doc.Id}");
 
-        var msg = $"Data dibagikan: {doc.Title}";
+        var msg = $"Data dibagikan oleh {User.Identity?.Name}: {doc.Title}";
 
         foreach (var uid in userIdsToNotify.Distinct())
         {
-            if (uid == adminUserId) continue;
+            if (uid == userId) continue;
             _db.Notifications.Add(new Notification
             {
                 UserId = uid,

@@ -2,21 +2,6 @@
 @{
     ViewData["Title"] = "Dashboard Progress Testing";
 
-    string GetColorClass(double percent)
-    {
-        if (percent <= 30) return "bg-red-500";
-        if (percent <= 70) return "bg-yellow-500";
-        if (percent < 100) return "bg-blue-500";
-        return "bg-green-500";
-    }
-
-    string GetTextColorClass(double percent)
-    {
-        if (percent <= 30) return "text-red-600";
-        if (percent <= 70) return "text-yellow-600";
-        if (percent < 100) return "text-blue-600";
-        return "text-green-600";
-    }
 }
 
 <div class="mb-6">
@@ -36,7 +21,7 @@
     </button>
 </div>
 
-<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
     <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center gap-4">
         <div class="w-12 h-12 bg-slate-100 text-slate-500 rounded-xl flex items-center justify-center shrink-0">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
@@ -64,6 +49,16 @@
         <div>
             <p class="text-xs font-bold text-red-600 uppercase">NOT OK</p>
             <p id="stat-notok" class="text-2xl font-black text-red-700">@Model.TotalNotOk</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center gap-4">
+        <div class="w-12 h-12 bg-amber-50 text-amber-500 rounded-xl flex items-center justify-center shrink-0 border border-amber-100">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <div>
+            <p class="text-xs font-bold text-slate-400 uppercase">Total Bug</p>
+            <p id="stat-bugs" class="text-2xl font-black text-amber-700">@Model.TotalBugCount</p>
         </div>
     </div>
 
@@ -148,6 +143,7 @@ function updateStats(data) {
     setEl('stat-total', data.totalTestCase);
     setEl('stat-ok', data.totalOk);
     setEl('stat-notok', data.totalNotOk);
+    setEl('stat-bugs', data.totalBugs);
     setEl('stat-progress', data.overallProgress + '%');
 }
 

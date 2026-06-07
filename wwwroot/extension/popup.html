@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InternHub QE Tracker</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-card: rgba(30, 41, 59, 0.7);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #3b82f6;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      width: 360px;
+      min-height: 480px;
+      padding: 16px;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-logo {
+      width: 24px;
+      height: 24px;
+      background: linear-gradient(135deg, var(--accent-blue), var(--accent-emerald));
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      background: linear-gradient(to right, #fff, #94a3b8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--accent-rose);
+      box-shadow: 0 0 8px var(--accent-rose);
+      transition: all 0.3s ease;
+    }
+
+    .status-dot.online {
+      background-color: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+    }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Summary Panel */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .summary-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    /* Overall Progress Bar */
+    .progress-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .progress-bar-container {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-blue), var(--accent-emerald));
+      width: 0%;
+      border-radius: 4px;
+      transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Module List */
+    .module-list-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      padding-left: 2px;
+    }
+
+    .module-list {
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    /* Scrollbar */
+    .module-list::-webkit-scrollbar {
+      width: 4px;
+    }
+    .module-list::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .module-list::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+    }
+
+    .module-item {
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .module-item:hover {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.06);
+    }
+
+    .module-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .module-name {
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .module-code {
+      font-size: 9px;
+      font-weight: 700;
+      background: rgba(59, 130, 246, 0.15);
+      color: #93c5fd;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .module-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .module-badge-grid {
+      display: flex;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 9px;
+      font-weight: 600;
+    }
+
+    .badge-ok { color: var(--accent-emerald); }
+    .badge-not { color: var(--accent-rose); }
+    .badge-pending { color: var(--text-muted); }
+
+    /* Settings Panel */
+    .settings-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.2s;
+    }
+
+    .settings-btn:hover {
+      color: #fff;
+    }
+
+    .settings-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .input-group label {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .input-group input {
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-group input:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .save-btn {
+      background: var(--accent-blue);
+      color: #fff;
+      border: none;
+      padding: 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .save-btn:hover {
+      background: #2563eb;
+    }
+
+    /* Utility */
+    .flex-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 30px 10px;
+      color: var(--text-muted);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Header -->
+  <div class="header">
+    <div class="brand">
+      <div class="brand-logo">IH</div>
+      <span class="brand-title">InternHub QE Tracker</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <div class="status-dot" id="status-indicator" title="Status server"></div>
+      <button class="settings-btn" id="toggle-settings" title="Pengaturan">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- User Profile Section -->
+  <div class="card" id="user-profile-card" style="display: none; align-items: center; gap: 10px; margin-bottom: 2px; padding: 10px; flex-direction: row; background: rgba(255, 255, 255, 0.03);">
+    <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--accent-blue); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; color: white;" id="user-avatar">
+      U
+    </div>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 1px; overflow: hidden;">
+      <span id="user-name" style="font-size: 11px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">User Name</span>
+      <span id="user-role-badge" style="align-self: flex-start; font-size: 8px; font-weight: 700; text-transform: uppercase; color: #93c5fd; background: rgba(59, 130, 246, 0.15); padding: 1px 4px; border-radius: 4px; letter-spacing: 0.05em;">Role</span>
+    </div>
+  </div>
+
+  <!-- Settings Panel -->
+  <div class="card settings-panel" id="settings-panel">
+    <div class="input-group">
+      <label for="server-url">Alamat Server InternHub</label>
+      <input type="text" id="server-url" value="http://localhost:5072">
+    </div>
+    <div class="input-group">
+      <label for="webhook-secret">Secret Key / Webhook Token</label>
+      <input type="password" id="webhook-secret" value="qe-webhook-secret-2025">
+    </div>
+    <button class="save-btn" id="save-settings">Simpan & Terapkan</button>
+  </div>
+
+  <!-- Quick Action Buttons -->
+  <div style="display: flex; gap: 8px;">
+    <button class="action-btn-rose" id="btn-report-bug" style="flex: 1; padding: 10px; border-radius: 8px; border: none; background: var(--accent-rose); color: white; font-weight: 700; font-size: 11.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+        <line x1="12" y1="9" x2="12" y2="13"></line>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>
+      Laporkan BUG Baru
+    </button>
+    <button class="action-btn-slate" id="btn-open-web" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.05); color: var(--text-main); font-weight: 600; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s;" title="Buka Dashboard Web">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <line x1="10" y1="14" x2="21" y2="3"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Active Tab Match Alert -->
+  <div class="card" id="detected-card" style="display: none; background: rgba(59, 130, 246, 0.12); border-color: rgba(59, 130, 246, 0.25); align-items: center; gap: 10px; margin-bottom: 2px; flex-direction: row;">
+    <span style="font-size: 20px;">🎯</span>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden;">
+      <span style="font-size: 9px; font-weight: 700; text-transform: uppercase; color: #93c5fd; letter-spacing: 0.05em;">Modul Google Sheet Terdeteksi</span>
+      <span id="detected-title" style="font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Nama Modul...</span>
+    </div>
+    <span id="detected-badge" class="module-code" style="background: var(--accent-emerald); color: #fff; margin-left: auto;">0%</span>
+  </div>
+
+  <!-- Recent Bugs Section -->
+  <div id="recent-bugs-section" style="display: none; margin-bottom: 4px;">
+    <div class="module-list-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-left: 2px;">
+      <span id="bugs-section-title">Laporan Bug Saya</span>
+      <span id="bugs-section-subtitle" style="font-size: 9px; color: var(--text-muted);">5 Terakhir</span>
+    </div>
+    <div class="card" style="padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; background: rgba(255, 255, 255, 0.02);" id="bugs-container">
+      <div style="font-size: 10px; color: var(--text-muted); text-align: center; padding: 15px 0;">Belum ada bug yang dilaporkan</div>
+    </div>
+  </div>
+
+  <!-- Notifications Section -->
+  <div id="notifications-section" style="display: none; margin-bottom: 4px;">
+    <div class="module-list-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-left: 2px;">
+      <span>Notifikasi Terbaru</span>
+      <span id="notif-count-badge" style="background: var(--accent-rose); color: white; font-size: 9px; padding: 1px 6px; border-radius: 999px; font-weight: bold; display: none;">0</span>
+    </div>
+    <div class="card" style="padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 120px; overflow-y: auto; background: rgba(244, 63, 94, 0.05); border-color: rgba(244, 63, 94, 0.15);" id="notif-container">
+      <div style="font-size: 10px; color: var(--text-muted); text-align: center; padding: 10px 0;">Tidak ada notifikasi baru</div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

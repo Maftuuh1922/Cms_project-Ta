@@ -16,12 +16,6 @@
     };
     string ReadyBadge(string s) => s == "Pending" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800";
     string ReadyLabel(string s) => s == "Pending" ? "DRAFT" : "PUBLISHED";
-    string PriorityColor(string p) => p switch {
-        "Critical" => "bg-red-500",
-        "High"     => "bg-orange-400",
-        "Medium"   => "bg-yellow-400",
-        _          => "bg-slate-300"
-    };
 
     var allTasks   = Model.TestingTasks.ToList();
     var withProg   = allTasks.Where(t => t.Progress != null).ToList();
@@ -294,12 +288,39 @@
 
                                 @* People *@
                                 <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-                                    @if (!string.IsNullOrEmpty(picName))
+                                    @if (isAdmin)
                                     {
-                                        <span class="inline-flex items-center gap-1 bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-medium">
-                                            <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 10a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0H3z"/></svg>
-                                            PIC: @picName
-                                        </span>
+                                        var currentPicId = subTasks.FirstOrDefault(t => t.PICId != null)?.PICId ?? "";
+                                        var allUsers = ViewBag.AllUsers as List<TestCaseMS.Models.ApplicationUser> ?? new();
+                                        <div class="inline-flex items-center gap-1 bg-purple-50 hover:bg-purple-100/80 text-purple-700 px-2 py-0.5 rounded-full font-medium transition duration-200">
+                                            <svg class="w-2.5 h-2.5 text-purple-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M10 10a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0H3z"/></svg>
+                                            <span class="text-[11px] font-bold text-purple-700 mr-0.5">PIC:</span>
+                                            <select class="bg-transparent border-0 text-purple-700 text-[11px] font-bold py-0 pl-0 pr-6 m-0 focus:ring-0 focus:outline-none cursor-pointer focus:bg-purple-50 rounded"
+                                                    onchange="updatePICDirectly(this, '@subCode')">
+                                                <option value="" class="bg-white text-slate-700">-- Belum diatur --</option>
+                                                @foreach (var user in allUsers)
+                                                {
+                                                    <!option value="@user.Id" @(currentPicId == user.Id ? "selected" : "") class="bg-white text-slate-700">@user.FullName</!option>
+                                                }
+                                            </select>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        @if (!string.IsNullOrEmpty(picName))
+                                        {
+                                            <span class="inline-flex items-center gap-1 bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-medium">
+                                                <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 10a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0H3z"/></svg>
+                                                PIC: @picName
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="inline-flex items-center gap-1 bg-slate-50 text-slate-500 px-2 py-0.5 rounded-full font-medium">
+                                                <svg class="w-2.5 h-2.5 text-slate-400" fill="currentColor" viewBox="0 0 20 20"><path d="M10 10a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0H3z"/></svg>
+                                                PIC: Belum diatur
+                                            </span>
+                                        }
                                     }
                                     @foreach (var intern in assignees)
                                     {
@@ -363,6 +384,20 @@
                                 </a>
                                 @if (isAdmin)
                                 {
+                                    @* Re-parse Excel (untuk file upload lokal) *@
+                                    @if (!string.IsNullOrEmpty(sheetsUrl) && sheetsUrl.StartsWith("/uploads/"))
+                                    {
+                                        <form asp-action="ReparseExcel" asp-route-id="@Model.Id" method="post"
+                                              onsubmit="return confirm('Re-parse ulang skenario dari file Excel untuk modul @subCode? Baris yang belum dites akan diperbarui.')"
+                                              class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="taskId" value="@firstTask.Id" />
+                                            <button type="submit" class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 px-2 py-1.5 rounded-lg transition" title="Re-parse ulang dari Excel">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                                Re-parse
+                                            </button>
+                                        </form>
+                                    }
                                     @* Unlink *@
                                     <form asp-action="UnlinkTask" asp-route-id="@Model.Id" method="post"
                                           onsubmit="return confirm('Lepas modul @subCode dari proyek ini?')" class="inline">
@@ -892,6 +927,39 @@ function showToast(msg) {
     t.textContent = msg;
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 2500);
+}
+async function updatePICDirectly(selectEl, subCode) {
+    const picId = selectEl.value;
+    
+    // Save original styling
+    const originalClass = selectEl.parentElement.className;
+    selectEl.parentElement.className = originalClass + ' opacity-50 pointer-events-none';
+    
+    try {
+        const formData = new FormData();
+        formData.append('projectId', PROJECT_ID);
+        formData.append('subCode', subCode);
+        formData.append('picId', picId);
+
+        const res = await fetch('/QEProject/UpdateSubModulePIC', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'RequestVerificationToken': document.querySelector('input[name=__RequestVerificationToken]')?.value || ''
+            }
+        });
+        
+        const data = await res.json();
+        if (data.success) {
+            showToast(`✅ PIC untuk modul ${subCode} berhasil diperbarui!`);
+        } else {
+            alert('Gagal memperbarui PIC: ' + (data.message || 'Terjadi kesalahan.'));
+        }
+    } catch(e) {
+        alert('Error: ' + e.message);
+    } finally {
+        selectEl.parentElement.className = originalClass;
+    }
 }
 function filterTasks() {
     const q = document.getElementById('taskSearch').value.toLowerCase();

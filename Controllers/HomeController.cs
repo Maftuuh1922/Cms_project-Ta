@@ -21,57 +21,108 @@ public class HomeController : Controller
     public IActionResult Index()
     {
         if (User.Identity?.IsAuthenticated == true)
+        {
+            if (User.IsInRole("Tester") || User.IsInRole("Intern"))
+                return RedirectToAction("Index", "IssueLog");
             return RedirectToAction("Dashboard");
+        }
         return Redirect("/Identity/Account/Login");
     }
 
     [Authorize]
     public async Task<IActionResult> Dashboard()
     {
-        var userId = _userManager.GetUserId(User)!;
+        var user = await _userManager.GetUserAsync(User);
+        var userId = user?.Id;
         var isAdmin = User.IsInRole("Admin");
+        var isPic = User.IsInRole("PIC");
 
-        IQueryable<TestingTask> tasksQuery = isAdmin
-            ? _db.TestingTasks.Include(t => t.Progress).Where(t => t.ReadyStatus != "Pending")
-            : _db.TestingTasks.Include(t => t.Progress).Where(t => t.ReadyStatus != "Pending" && (t.AssignedToId == userId || t.AssignedToId == null));
+        IQueryable<IssueLog> bugsQuery = _db.IssueLogs.Where(i => i.IssueType == "Bug");
 
-        var tasks = await tasksQuery.ToListAsync();
+        if (isPic && !isAdmin)
+        {
+            bugsQuery = bugsQuery.Where(i => i.AssignedToId == userId);
+        }
 
-        ViewBag.TodoCount = tasks.Count(t => t.Progress == null || t.Progress.ProgressPercent == 0);
-        ViewBag.OnProgressCount = tasks.Count(t => t.Progress != null && t.Progress.ProgressPercent > 0 && t.Progress.ProgressPercent < 100);
-        ViewBag.DoneCount = tasks.Count(t => t.Progress != null && t.Progress.ProgressPercent >= 100);
-        ViewBag.NeedsReviewCount = 0;
-        ViewBag.RevisionCount = 0;
+        var totalBugs = await bugsQuery.CountAsync();
+        var closedBugs = await bugsQuery.CountAsync(i => i.Status == "Closed" || i.Status == "Resolved");
+        var pendingPIC = await bugsQuery.CountAsync(i => i.Status == "Open" || i.Status == "InProgress" || i.Status == "Reopened");
+        var pendingTester = await bugsQuery.CountAsync(i => i.Status == "ReadyForRetest");
+        var balance = pendingPIC + pendingTester; // Active bugs
 
-        ViewBag.UnreadNotifications = await _db.Notifications
-            .CountAsync(n => n.UserId == userId && !n.IsRead);
-
-        ViewBag.RecentTasks = tasks.OrderByDescending(t => t.CreatedAt).Take(5).ToList();
-
-        ViewBag.UpcomingDeadlines = tasks
-            .Where(t => (t.Progress == null || t.Progress.ProgressPercent < 100) && t.Deadline >= DateTime.Today)
-            .OrderBy(t => t.Deadline)
-            .Take(5)
-            .ToList();
+        List<(string Name, int Count)> testerStats = new();
+        List<(string Name, int Count)> picStats = new();
+        List<IssueLog> myActiveBugs = new();
 
         if (isAdmin)
         {
-            ViewBag.TotalInterns = await _db.Users.CountAsync(u => u.Role == "Intern" && u.IsActive);
-            ViewBag.TotalDocuments = await _db.Documents.CountAsync();
-            ViewBag.ActiveAnnouncements = await _db.Announcements.CountAsync(a => !a.IsArchived);
-            ViewBag.TasksNeedingReview = new List<TestingTask>(); // Hide Review since it's testing focus
+            // List pending per Tim Tester (Pengaju Issue)
+            var testerStatsQuery = await _db.IssueLogs
+                .Include(i => i.ReportedBy)
+                .Where(i => i.Status != "Closed" && i.Status != "Resolved" && i.IssueType == "Bug")
+                .GroupBy(i => new { i.ReportedById, Name = i.ReportedBy.FullName ?? i.ReportedBy.UserName })
+                .Select(g => new { Name = g.Key.Name, Count = g.Count() })
+                .ToListAsync();
+
+            testerStats = testerStatsQuery.Select(t => (t.Name, t.Count)).ToList();
+
+            // List pending per Tim PIC (Penerima Assignee)
+            var picStatsQuery = await _db.IssueLogs
+                .Include(i => i.AssignedTo)
+                .Where(i => (i.Status == "Open" || i.Status == "InProgress" || i.Status == "Reopened") && i.AssignedToId != null && i.IssueType == "Bug")
+                .GroupBy(i => new { i.AssignedToId, Name = i.AssignedTo!.FullName ?? i.AssignedTo.UserName })
+                .Select(g => new { Name = g.Key.Name, Count = g.Count() })
+                .ToListAsync();
+
+            picStats = picStatsQuery.Select(p => (p.Name, p.Count)).ToList();
         }
-        else
+        else if (isPic)
         {
-            var user = await _userManager.GetUserAsync(User);
-            ViewBag.UserFullName = user?.FullName ?? User.Identity?.Name;
-            ViewBag.UnreadAnnouncements = await _db.Announcements
-                .CountAsync(a => !a.IsArchived && !_db.AnnouncementReads.Any(r => r.AnnouncementId == a.Id && r.UserId == userId));
-            ViewBag.NearestDeadline = tasks
-                .Where(t => (t.Progress == null || t.Progress.ProgressPercent < 100) && t.Deadline >= DateTime.Today)
-                .OrderBy(t => t.Deadline)
-                .FirstOrDefault();
+            // List pending per Tim Tester (yang melaporkan bug ke PIC ini)
+            var testerStatsQuery = await _db.IssueLogs
+                .Include(i => i.ReportedBy)
+                .Where(i => i.Status != "Closed" && i.Status != "Resolved" && i.IssueType == "Bug" && i.AssignedToId == userId)
+                .GroupBy(i => new { i.ReportedById, Name = i.ReportedBy.FullName ?? i.ReportedBy.UserName })
+                .Select(g => new { Name = g.Key.Name, Count = g.Count() })
+                .ToListAsync();
+
+            testerStats = testerStatsQuery.Select(t => (t.Name, t.Count)).ToList();
+
+            // PIC's own active bugs list
+            myActiveBugs = await _db.IssueLogs
+                .Include(i => i.TestingTask)
+                .Include(i => i.ReportedBy)
+                .Where(i => i.AssignedToId == userId && i.Status != "Closed" && i.Status != "Resolved" && i.IssueType == "Bug")
+                .OrderByDescending(i => i.CreatedAt)
+                .ToListAsync();
         }
+
+        if (isAdmin)
+        {
+            // Recent 5 bugs across the whole system
+            var recentBugs = await _db.IssueLogs
+                .Include(i => i.ReportedBy)
+                .Include(i => i.AssignedTo)
+                .Include(i => i.TestingTask)
+                .Where(i => i.IssueType == "Bug")
+                .OrderByDescending(i => i.CreatedAt)
+                .Take(5)
+                .ToListAsync();
+            ViewBag.RecentBugs = recentBugs;
+            ViewBag.CriticalBugs = await _db.IssueLogs
+                .CountAsync(i => i.IssueType == "Bug" && i.Priority == "Critical" && i.Status != "Closed" && i.Status != "Resolved");
+        }
+
+        ViewBag.TotalBugs = totalBugs;
+        ViewBag.ClosedBugs = closedBugs;
+        ViewBag.PendingPIC = pendingPIC;
+        ViewBag.PendingTester = pendingTester;
+        ViewBag.Balance = balance;
+        ViewBag.TesterStats = testerStats;
+        ViewBag.PicStats = picStats;
+        ViewBag.IsAdmin = isAdmin;
+        ViewBag.IsPic = isPic;
+        ViewBag.MyActiveBugs = myActiveBugs;
 
         return View();
     }

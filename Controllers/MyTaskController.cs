@@ -8,7 +8,7 @@ using TestCaseMS.Services;
 
 namespace TestCaseMS.Controllers;
 
-[Authorize(Roles = "Intern")]
+[Authorize(Roles = "Tester,Intern")]
 public class MyTaskController : Controller
 {
     private readonly ApplicationDbContext _db;
@@ -33,6 +33,15 @@ public class MyTaskController : Controller
             .Where(t => t.AssignedToId == userId || t.AssignedToId == null)
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync();
+
+        var reportedIssues = await _db.IssueLogs
+            .Include(i => i.TestingTask)
+            .Include(i => i.AssignedTo)
+            .Where(i => i.ReportedById == userId)
+            .OrderByDescending(i => i.CreatedAt)
+            .ToListAsync();
+
+        ViewBag.ReportedIssues = reportedIssues;
         return View(tasks);
     }
 

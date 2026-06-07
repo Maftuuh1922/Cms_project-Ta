@@ -61,6 +61,8 @@ public class TestingTask
     [ForeignKey("QEProjectId")]
     public QEProject? QEProject { get; set; }
 
-    /// <summary>Google Docs or Word Online URL for test case documentation</summary>
     public string? GoogleDocsUrl { get; set; }
+
+    // Test cases for this task
+    public ICollection<TestCaseRow> TestCaseRows { get; set; } = new List<TestCaseRow>();
 }

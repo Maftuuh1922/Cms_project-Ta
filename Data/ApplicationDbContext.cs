@@ -29,6 +29,10 @@ namespace TestCaseMS.Data
         public DbSet<QEProject> QEProjects { get; set; }
         public DbSet<IssueLog> IssueLogs { get; set; }
         public DbSet<IssueLogScreen> IssueLogScreens { get; set; }
+        public DbSet<IssueComment> IssueComments { get; set; }
+
+        // Google Sheets Sync
+        public DbSet<SheetSyncLog> SheetSyncLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -161,6 +165,19 @@ namespace TestCaseMS.Data
                 .HasOne(s => s.UploadedBy)
                 .WithMany()
                 .HasForeignKey(s => s.UploadedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // IssueComment
+            builder.Entity<IssueComment>()
+                .HasOne(c => c.IssueLog)
+                .WithMany(i => i.Comments)
+                .HasForeignKey(c => c.IssueLogId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<IssueComment>()
+                .HasOne(c => c.Author)
+                .WithMany()
+                .HasForeignKey(c => c.AuthorId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }
